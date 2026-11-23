@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="glean-text-binding" content="yjs"><script data-glean-runtime="text-binding">
+(() => {
+  const runtimeKey = Symbol.for("glean.text-binding.runtime");
+  const connectionKey = Symbol.for("glean.text-binding.connection");
+  if (window.GleanText || window[runtimeKey]) return;
+
+  // Same page-level decision as the host: the Yjs editor owns the whole page only when
+  // collaborative text editing is on and bind-text wrote its marker.
+  if (
+    window.GleanBridge?.getParams?.().get("collab") !== "1" ||
+    !document.head?.querySelector('meta[name="glean-text-binding"][content="yjs"]')
+  )
+    return;
+
+  const collaboration = window.GleanBridge?.collaboration;
+  const state = { bound: false, connection: undefined };
+  window[runtimeKey] = state;
+
+  if (collaboration && typeof collaboration.connect === "function") {
+    let connection = collaboration[connectionKey];
+    if (!connection) {
+      const originalConnect = collaboration.connect;
+      connection = {
+        connected: false,
+        doc: undefined,
+        provider: undefined,
+        bridgedDocs: new WeakSet(),
+      };
+      collaboration.connect = function (doc, ...args) {
+        if (connection.connected) {
+          if (doc === connection.doc) return connection.provider;
+          if (!connection.bridgedDocs.has(doc)) {
+            const { Y } = collaboration;
+            const bridgeOrigin = Symbol("glean-text-doc-bridge");
+            const textDoc = connection.doc;
+            Y.applyUpdate(doc, Y.encodeStateAsUpdate(textDoc), bridgeOrigin);
+            Y.applyUpdate(textDoc, Y.encodeStateAsUpdate(doc), bridgeOrigin);
+            textDoc.on("update", (update, origin) => {
+              if (origin !== bridgeOrigin) {
+                Y.applyUpdate(doc, update, bridgeOrigin);
+              }
+            });
+            doc.on("update", (update, origin) => {
+              if (origin !== bridgeOrigin) {
+                Y.applyUpdate(textDoc, update, bridgeOrigin);
+              }
+            });
+            connection.bridgedDocs.add(doc);
+          }
+          return connection.provider;
+        }
+
+        const provider = Reflect.apply(originalConnect, this, [doc, ...args]);
+        connection.connected = true;
+        connection.doc = doc;
+        connection.provider = provider;
+        return provider;
+      };
+      Object.defineProperty(collaboration, connectionKey, {
+        value: connection,
+      });
+    }
+    state.connection = connection;
+  }
+
+  const start = () => {
+    if (state.bound) return;
+    state.bound = true;
+
+    const allFields = Array.from(
+      document.querySelectorAll("[data-glean-edit-id]"),
+    );
+
+    if (!collaboration || typeof collaboration.connect !== "function") return;
+
+    if (!state.connection?.connected) {
+      collaboration.connect(new collaboration.Y.Doc());
+    }
+
+    const { doc, provider } = state.connection;
+    if (!doc || !provider) return;
+
+    const { Y } = collaboration;
+    const text = doc.getMap("glean:text");
+    const textSource = doc.getMap("glean:textSource");
+    const localOrigin = Symbol("glean-text-input");
+    const editIdOf = (field) => field.getAttribute("data-glean-edit-id");
+    const boundIds = new Set();
+    const fields = allFields.filter((field) => {
+      const id = editIdOf(field);
+      if (
+        !id ||
+        boundIds.has(id) ||
+        field.closest(
+          "a, button, input, select, textarea, [data-skip-annotation]",
+        )
+      )
+        return false;
+      boundIds.add(id);
+      return true;
+    });
+    const leafFields = new Set(
+      fields.filter((field) => !field.querySelector("*")),
+    );
+    const isLeaf = (field) => leafFields.has(field);
+    let undoManager;
+
+    window.GleanText = { doc, provider };
+
+    const observedTexts = new WeakMap();
+    const safeBlockHtml = (html) => {
+      const template = document.createElement("template");
+      template.innerHTML = html;
+      const allowed = new Set(
+        "b strong i em u s mark small sub sup code span a br abbr cite q time kbd var del ins".split(
+          " ",
+        ),
+      );
+      for (const element of template.content.querySelectorAll("*")) {
+        if (!allowed.has(element.tagName.toLowerCase())) return undefined;
+        for (const attribute of [...element.attributes]) {
+          const name = attribute.name.toLowerCase();
+          if (name.startsWith("on")) return undefined;
+          if (name === "href" || name === "src") {
+            const value = attribute.value.trim();
+            if (value.startsWith("#")) continue;
+            try {
+              const protocol = new URL(value, document.baseURI).protocol;
+              if (!["http:", "https:", "mailto:"].includes(protocol))
+                return undefined;
+            } catch {
+              return undefined;
+            }
+          }
+        }
+      }
+      return template.innerHTML;
+    };
+    const sourceDefaults = new Map();
+    for (const field of fields) {
+      const id = editIdOf(field);
+      const value = isLeaf(field)
+        ? (field.textContent ?? "")
+        : safeBlockHtml(field.innerHTML);
+      if (value !== undefined) sourceDefaults.set(id, value);
+    }
+    const textOffset = (field, node, offset) => {
+      if (node !== field && !field.contains(node)) return undefined;
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      range.setEnd(node, offset);
+      return range.toString().length;
+    };
+    const transformOffset = (offset, delta) => {
+      let oldPosition = 0;
+      let transformed = offset;
+      for (const operation of delta) {
+        if (typeof operation.retain === "number")
+          oldPosition += operation.retain;
+        if (typeof operation.insert === "string" && oldPosition <= offset) {
+          transformed += operation.insert.length;
+        }
+        if (typeof operation.delete === "number") {
+          if (oldPosition < offset) {
+            const removedBeforeOffset = Math.min(
+              operation.delete,
+              offset - oldPosition,
+            );
+            transformed -= removedBeforeOffset;
+          }
+          oldPosition += operation.delete;
+        }
+      }
+      return Math.max(0, transformed);
+    };
+    const renderField = (field) => {
+      const id = editIdOf(field);
+      const value = text.get(id);
+      if (value === undefined) return;
+      // A changed HTML default is not applied until an editor reseeds, so
+      // viewers keep the new default instead of the outdated stored text.
+      if (
+        sourceDefaults.has(id) &&
+        textSource.has(id) &&
+        textSource.get(id) !== sourceDefaults.get(id)
+      )
+        return;
+      if (
+        isLeaf(field) &&
+        value instanceof Y.Text &&
+        field.textContent !== value.toString()
+      ) {
+        field.textContent = value.toString();
+      } else if (!isLeaf(field) && typeof value === "string") {
+        const safe = safeBlockHtml(value);
+        if (safe !== undefined && field.innerHTML !== safe)
+          field.innerHTML = safe;
+      }
+    };
+    const render = (onlyField, force = false) => {
+      for (const field of fields) {
+        if (onlyField && field !== onlyField) continue;
+        if (!force && field === document.activeElement) continue;
+        renderField(field);
+      }
+    };
+    const observeLeafText = (field) => {
+      const value = text.get(editIdOf(field));
+      const observed = observedTexts.get(field);
+      if (
+        !isLeaf(field) ||
+        !(value instanceof Y.Text) ||
+        observed?.value === value
+      )
+        return;
+      if (observed) observed.value.unobserve(observed.listener);
+      const listener = (event) => {
+        if (text.get(editIdOf(field)) !== value) return;
+        if (event.transaction.origin === localOrigin) return;
+        const next = value.toString();
+        if (field !== document.activeElement) {
+          field.textContent = next;
+          return;
+        }
+        const selection = document.getSelection();
+        const anchor =
+          selection?.anchorNode &&
+          textOffset(field, selection.anchorNode, selection.anchorOffset);
+        const focus =
+          selection?.focusNode &&
+          textOffset(field, selection.focusNode, selection.focusOffset);
+        if (anchor === undefined || focus === undefined) {
+          field.textContent = next;
+          return;
+        }
+        const anchorOffset = Math.min(
+          next.length,
+          transformOffset(anchor, event.delta),
+        );
+        const focusOffset = Math.min(
+          next.length,
+          transformOffset(focus, event.delta),
+        );
+        field.textContent = next;
+        const textNode =
+          field.firstChild ?? field.appendChild(document.createTextNode(""));
+        selection.setBaseAndExtent(
+          textNode,
+          anchorOffset,
+          textNode,
+          focusOffset,
+        );
+      };
+      observedTexts.set(field, { listener, value });
+      value.observe(listener);
+    };
+
+    const hasEditRole = () =>
+      provider.synced &&
+      ["owner", "editor"].includes(provider.connectionContext?.role) &&
+      provider.connectionContext?.canEdit === true;
+
+    const canEdit = () =>
+      hasEditRole() &&
+      document.documentElement.getAttribute(
+        "data-glean-html-annotation-mode",
+      ) === "true" &&
+      document.documentElement.getAttribute("data-glean-html-edit-tool") ===
+        "true";
+
+    const updateAccess = () => {
+      const editable = canEdit();
+      fields.forEach((field) => {
+        const id = editIdOf(field);
+        if (editable && sourceDefaults.has(id)) {
+          field.setAttribute("contenteditable", "plaintext-only");
+        } else {
+          if (field === document.activeElement && field instanceof HTMLElement)
+            field.blur();
+          field.removeAttribute("contenteditable");
+        }
+      });
+      presence?.schedule();
+    };
+
+    // Other editors' carets. The local selection is published to Yjs awareness
+    // as relative positions in the field's Y.Text, so it stays put under their
+    // edits, and is drawn into a fixed overlay while this user is in Edit mode.
+    const presence = (() => {
+      const awareness = provider.awareness;
+      if (!awareness) return;
+      const cursorKey = "glean:textCursor";
+      const fieldById = new Map(fields.map((field) => [editIdOf(field), field]));
+      let layer;
+      let frame;
+
+      const publish = () => {
+        const field = document.activeElement;
+        const selection = document.getSelection();
+        const context = provider.connectionContext;
+        let cursor = null;
+        if (canEdit() && context && isLeaf(field) && selection?.anchorNode) {
+          const value = text.get(editIdOf(field));
+          const anchor = textOffset(field, selection.anchorNode, selection.anchorOffset);
+          const head = textOffset(field, selection.focusNode, selection.focusOffset);
+          if (
+            value instanceof Y.Text &&
+            anchor !== undefined &&
+            head !== undefined &&
+            field.textContent === value.toString()
+          ) {
+            const at = (index) =>
+              Y.relativePositionToJSON(
+                Y.createRelativePositionFromTypeIndex(value, index),
+              );
+            cursor = {
+              id: editIdOf(field),
+              anchor: at(anchor),
+              head: at(head),
+              name: context.userName,
+              color: context.userColor,
+            };
+          }
+        }
+        const current = awareness.getLocalState()?.[cursorKey] ?? null;
+        if (JSON.stringify(current) !== JSON.stringify(cursor))
+          awareness.setLocalStateField(cursorKey, cursor);
+      };
+
+      // Leaf fields hold only text nodes, so a text index maps straight to one.
+      const pointAt = (field, index) => {
+        for (const node of field.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          if (index <= node.length) return [node, index];
+          index -= node.length;
+        }
+        return [field, field.childNodes.length];
+      };
+      const indexOf = (value, position) => {
+        const absolute = Y.createAbsolutePositionFromRelativePosition(
+          Y.createRelativePositionFromJSON(position),
+          doc,
+        );
+        return absolute?.type === value ? absolute.index : undefined;
+      };
+      const ensureLayer = () => {
+        if (layer) return layer;
+        const host = document.createElement("div");
+        host.setAttribute("data-skip-annotation", "");
+        host.setAttribute("aria-hidden", "true");
+        host.style.cssText =
+          "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647";
+        const shadow = host.attachShadow({ mode: "open" });
+        shadow.innerHTML = `<style>
+          div { position: absolute; }
+          .selection { opacity: .2; }
+          .caret { width: 2px; }
+          .label { position: absolute; bottom: 100%; left: -1px; padding: 1px 4px;
+            border-radius: 3px; color: #fff; font: 11px/14px system-ui, sans-serif;
+            white-space: nowrap; }
+        </style>`;
+        layer = document.createElement("div");
+        layer.style.cssText = "position:absolute;inset:0";
+        shadow.append(layer);
+        document.body.append(host);
+        return layer;
+      };
+      const render = () => {
+        layer?.replaceChildren();
+        if (!canEdit()) return;
+        for (const [clientId, state] of awareness.getStates()) {
+          const cursor = state?.[cursorKey];
+          if (clientId === awareness.clientID || !cursor) continue;
+          try {
+            const field = fieldById.get(cursor.id);
+            const value = field && text.get(cursor.id);
+            if (!isLeaf(field) || !(value instanceof Y.Text)) continue;
+            const anchor = indexOf(value, cursor.anchor);
+            const head = indexOf(value, cursor.head);
+            if (anchor === undefined || head === undefined) continue;
+            // Carets inside scrolled or clipped containers stay inside them.
+            const clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+            for (let element = field.parentElement; element; element = element.parentElement) {
+              if (getComputedStyle(element).overflow === "visible") continue;
+              const rect = element.getBoundingClientRect();
+              clip.left = Math.max(clip.left, rect.left);
+              clip.top = Math.max(clip.top, rect.top);
+              clip.right = Math.min(clip.right, rect.right);
+              clip.bottom = Math.min(clip.bottom, rect.bottom);
+            }
+            // Peer-controlled: only ever assigned through backgroundColor, which
+            // rejects anything but a color, so it cannot add declarations or URLs.
+            const color = (typeof cursor.color === "string" && cursor.color) || "#2563eb";
+            const draw = (rect, className) => {
+              const left = Math.max(rect.left, clip.left);
+              const top = Math.max(rect.top, clip.top);
+              const right = Math.min(rect.right, clip.right);
+              const bottom = Math.min(rect.bottom, clip.bottom);
+              if (right <= left || bottom <= top) return;
+              const box = document.createElement("div");
+              box.className = className;
+              box.style.cssText = `left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px`;
+              box.style.backgroundColor = color;
+              ensureLayer().append(box);
+              return box;
+            };
+            const range = document.createRange();
+            range.setStart(...pointAt(field, Math.min(anchor, head)));
+            range.setEnd(...pointAt(field, Math.max(anchor, head)));
+            for (const rect of range.getClientRects()) draw(rect, "selection");
+            range.setStart(...pointAt(field, head));
+            range.collapse(true);
+            // An empty field has no text rect; stand at its start edge instead.
+            const at = range.getClientRects()[0] ?? field.getBoundingClientRect();
+            const marker = draw(
+              { left: at.left, top: at.top, right: at.left + 2, bottom: at.bottom },
+              "caret",
+            );
+            if (!marker) continue;
+            const label = document.createElement("span");
+            label.className = "label";
+            label.textContent = cursor.name || "Collaborator";
+            label.style.backgroundColor = color;
+            marker.append(label);
+          } catch {
+            // A peer's cursor may be malformed or refer to text that no longer exists.
+          }
+        }
+      };
+      const schedule = () => {
+        frame ??= requestAnimationFrame(() => {
+          frame = undefined;
+          publish();
+          render();
+        });
+      };
+      awareness.on("change", schedule);
+      for (const type of ["selectionchange", "focusin", "focusout", "scroll"])
+        document.addEventListener(type, schedule, true);
+      window.addEventListener("resize", schedule);
+      return { schedule };
+    })();
+
+    fields.forEach((field) => {
+      field.addEventListener("input", () => {
+        if (!canEdit()) return;
+        const id = editIdOf(field);
+        const next = isLeaf(field)
+          ? (field.textContent ?? "")
+          : safeBlockHtml(field.innerHTML);
+        if (next === undefined) {
+          render();
+          return;
+        }
+        const current = text.get(id);
+        doc.transact(() => {
+          if (current === undefined) {
+            text.set(id, isLeaf(field) ? new Y.Text(next) : next);
+            return;
+          }
+          if (!isLeaf(field)) {
+            text.set(id, next);
+            return;
+          }
+          if (!(current instanceof Y.Text)) return;
+
+          const previous = current.toString();
+          let prefix = 0;
+          while (
+            prefix < previous.length &&
+            prefix < next.length &&
+            previous[prefix] === next[prefix]
+          ) {
+            prefix += 1;
+          }
+
+          let suffix = 0;
+          while (
+            suffix < previous.length - prefix &&
+            suffix < next.length - prefix &&
+            previous[previous.length - 1 - suffix] ===
+              next[next.length - 1 - suffix]
+          ) {
+            suffix += 1;
+          }
+
+          const removed = previous.length - prefix - suffix;
+          const inserted = next.slice(prefix, next.length - suffix);
+          if (removed > 0) current.delete(prefix, removed);
+          if (inserted.length > 0) current.insert(prefix, inserted);
+        }, localOrigin);
+      });
+      field.addEventListener("keydown", (event) => {
+        if (canEdit() && undoManager && (event.metaKey || event.ctrlKey)) {
+          const key = event.key.toLowerCase();
+          if (key === "z") {
+            event.preventDefault();
+            if (event.shiftKey) undoManager.redo();
+            else undoManager.undo();
+            return;
+          }
+          if (key === "y") {
+            event.preventDefault();
+            undoManager.redo();
+            return;
+          }
+        }
+        if (event.key === "Enter") {
+          event.preventDefault();
+          field.blur();
+        }
+      });
+      field.addEventListener("blur", () => render(field, true));
+      field.addEventListener("paste", (event) => {
+        if (!canEdit()) return;
+        event.preventDefault();
+        const value = event.clipboardData?.getData("text/plain") ?? "";
+        document.execCommand("insertText", false, value);
+      });
+    });
+
+    fields.forEach(observeLeafText);
+    text.observeDeep((_events, transaction) => {
+      fields.forEach(observeLeafText);
+      if (transaction.origin !== localOrigin) {
+        render(undefined, transaction.origin === undoManager);
+      }
+      presence?.schedule();
+    });
+    const initialize = () => {
+      if (!provider.synced) return;
+      const changedFields = [];
+      // Viewers render HTML defaults and never seed; the next editor does.
+      if (hasEditRole()) {
+        doc.transact(() => {
+          for (const field of fields) {
+            const id = editIdOf(field);
+            if (!sourceDefaults.has(id)) continue;
+            const value = sourceDefaults.get(id);
+            if (!text.has(id)) {
+              text.set(id, isLeaf(field) ? new Y.Text(value) : value);
+              textSource.set(id, value);
+              continue;
+            }
+            if (!textSource.has(id)) {
+              textSource.set(id, value);
+              continue;
+            }
+            if (textSource.get(id) === value) continue;
+
+            text.set(id, isLeaf(field) ? new Y.Text(value) : value);
+            textSource.set(id, value);
+            changedFields.push(field);
+          }
+        });
+      }
+      undoManager ??= new Y.UndoManager(text, {
+        trackedOrigins: new Set([localOrigin]),
+      });
+      render();
+      changedFields.forEach((field) => render(field, true));
+    };
+    provider.on("sync", (synced) => {
+      if (synced) initialize();
+      updateAccess();
+    });
+    provider.on("connection-context", () => {
+      initialize();
+      updateAccess();
+    });
+
+    if (provider.synced) initialize();
+    updateAccess();
+    new MutationObserver(updateAccess).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: [
+        "data-glean-html-annotation-mode",
+        "data-glean-html-edit-tool",
+      ],
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
+  }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="glean-artifact-type" content="customer_proposal">
+<meta name="glean-artifact-type" content="web_design">
+<title>Dow × Glean — An AI Strategy that Transforms to Outperform</title>
+<style>
+:root{
+  --artifact-bg:#080C10;
+  --artifact-bg-2:#0D141B;
+  --artifact-surface:#111A22;
+  --artifact-surface-2:#16212B;
+  --artifact-ink:#EEF2F5;
+  --artifact-muted:#97A6B3;
+  --artifact-faint:#5E6E7C;
+  --artifact-line:#22303C;
+  --artifact-red:#E80033;
+  --artifact-red-hi:#FF2D55;
+  --artifact-red-glow:color-mix(in srgb,#E80033 38%,transparent);
+  --artifact-red-soft:color-mix(in srgb,#E80033 14%,#111A22);
+  --artifact-lime:#7FFF00;
+  --artifact-lime-glow:color-mix(in srgb,#7FFF00 30%,transparent);
+  --artifact-lime-soft:color-mix(in srgb,#7FFF00 10%,#111A22);
+  --artifact-teal:#00B2A9;
+  --artifact-teal-soft:color-mix(in srgb,#00B2A9 14%,#111A22);
+  --artifact-slate:#415364;
+  --artifact-sage:#829995;
+  --artifact-on-red:#FFFFFF;
+  --artifact-on-lime:#0A1200;
+  --artifact-font:Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --artifact-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--artifact-bg);color:var(--artifact-ink);font-family:var(--artifact-font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--artifact-lime);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1140px;margin:0 auto;padding:0 28px}
+.mono{font-family:var(--artifact-mono)}
+.kicker{font-family:var(--artifact-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--artifact-muted)}
+.kicker b{color:var(--artifact-red-hi);font-weight:400}
+.red{color:var(--artifact-red-hi)}
+.lime{color:var(--artifact-lime)}
+
+/* nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+.nav.solid{background:color-mix(in srgb,var(--artifact-bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom-color:var(--artifact-line)}
+.nav .wrap{display:flex;align-items:center;height:60px;gap:24px}
+.nav .brand{font-weight:700;letter-spacing:.04em;white-space:nowrap;color:var(--artifact-ink)}
+.nav .brand span{color:var(--artifact-red-hi)}
+.nav nav{margin-left:auto;display:flex;gap:20px}
+.nav nav a{color:var(--artifact-muted);font-size:13px;white-space:nowrap;position:relative;padding:4px 0}
+.nav nav a.on{color:var(--artifact-ink);text-decoration:none}
+.nav nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--artifact-lime);box-shadow:0 0 10px var(--artifact-lime-glow)}
+.progress{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--artifact-red),var(--artifact-lime));z-index:60}
+
+/* hero */
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;overflow:hidden;padding:110px 0 80px}
+#net{position:absolute;inset:0;width:100%;height:100%;opacity:.95}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 78% 48%,color-mix(in srgb,#E80033 10%,transparent),transparent 70%),radial-gradient(700px 480px at 12% 90%,color-mix(in srgb,#7FFF00 6%,transparent),transparent 70%);pointer-events:none}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(transparent,var(--artifact-bg));pointer-events:none}
+.hero .wrap{position:relative;z-index:2;width:100%}
+.hero-inner{max-width:760px}
+.prepared{display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 10px;border:1px solid var(--artifact-line);border-radius:999px;background:color-mix(in srgb,var(--artifact-surface) 70%,transparent);color:var(--artifact-ink);font-size:13px;margin-bottom:28px;backdrop-filter:blur(6px)}
+.prepared i{width:8px;height:8px;border-radius:50%;background:var(--artifact-lime);box-shadow:0 0 12px var(--artifact-lime)}
+h1{font-size:clamp(34px,4.9vw,62px);line-height:1.06;letter-spacing:-.03em;margin:0 0 26px;font-weight:700}
+h1 em{font-style:normal;color:var(--artifact-red-hi);text-shadow:0 0 34px var(--artifact-red-glow)}
+h1 .hl-chartreuse{color:var(--artifact-lime);text-shadow:0 0 30px var(--artifact-lime-glow)}
+.hero .lede{font-size:19px;color:var(--artifact-muted);max-width:640px;margin:0 0 36px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 20px;border-radius:999px;font-size:15px;font-weight:700;border:1px solid var(--artifact-line);color:var(--artifact-ink);background:var(--artifact-surface)}
+.btn:hover{text-decoration:none;border-color:var(--artifact-muted)}
+.btn.primary{background:var(--artifact-red);border-color:var(--artifact-red);color:var(--artifact-on-red);box-shadow:0 0 30px var(--artifact-red-glow)}
+.scrollcue{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:3;font-family:var(--artifact-mono);font-size:11px;letter-spacing:.2em;color:var(--artifact-faint);text-transform:uppercase}
+
+/* stats band */
+.band{position:relative;padding:20px 0 90px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{padding:26px 22px;border-radius:18px;border:1px solid var(--artifact-line);background:linear-gradient(180deg,var(--artifact-surface),var(--artifact-bg-2));color:var(--artifact-ink);position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;left:22px;right:22px;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--artifact-red),transparent);opacity:.7}
+.stat .v{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.stat .v small{font-size:20px;color:var(--artifact-muted);font-weight:400}
+.stat .l{font-size:13.5px;color:var(--artifact-muted);margin-top:10px}
+.stat.lime .v{color:var(--artifact-lime)}
+
+/* sections */
+section.s{padding:110px 0;position:relative}
+.s-head{max-width:780px;margin-bottom:46px}
+h2{font-size:clamp(30px,3.8vw,46px);line-height:1.08;letter-spacing:-.025em;margin:14px 0 16px}
+.s-head p{font-size:18px;color:var(--artifact-muted);margin:0}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--artifact-line) 20%,var(--artifact-line) 80%,transparent)}
+
+/* lisa lens */
+.lens{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.lcard{border-radius:20px;padding:30px 26px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);position:relative;overflow:hidden;transition:transform .35s,border-color .35s}
+.lcard:hover{transform:translateY(-4px);border-color:color-mix(in srgb,#7FFF00 40%,#22303C)}
+.lcard .num{font-family:var(--artifact-mono);font-size:12px;color:var(--artifact-lime)}
+.lcard h3{font-size:22px;letter-spacing:-.01em;margin:14px 0 10px;line-height:1.2}
+.lcard p{color:var(--artifact-muted);font-size:15px;margin:0 0 18px}
+.lcard .out{font-size:14px;padding-top:16px;border-top:1px solid var(--artifact-line);color:var(--artifact-ink)}
+.lcard .out b{color:var(--artifact-lime);font-weight:700}
+.lcard .glow{position:absolute;width:240px;height:240px;right:-90px;top:-90px;border-radius:50%;background:radial-gradient(circle,var(--artifact-red-glow),transparent 70%);opacity:.5;pointer-events:none}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:330px 1fr;gap:22px}
+.prompts{display:flex;flex-direction:column;gap:10px}
+.pbtn{all:unset;cursor:pointer;padding:16px 18px;border-radius:14px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);font-size:15px;line-height:1.35;transition:border-color .25s,background .25s}
+.pbtn small{display:block;font-family:var(--artifact-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);margin-bottom:6px}
+.pbtn:hover{border-color:var(--artifact-muted)}
+.pbtn[aria-pressed="true"]{border-color:var(--artifact-lime);background:var(--artifact-lime-soft);color:var(--artifact-ink)}
+.pbtn:focus-visible{outline:2px solid var(--artifact-lime);outline-offset:2px}
+.console{border-radius:20px;border:1px solid var(--artifact-line);background:var(--artifact-bg-2);color:var(--artifact-ink);overflow:hidden;display:flex;flex-direction:column;min-height:520px}
+.cbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--artifact-line);font-family:var(--artifact-mono);font-size:12px;color:var(--artifact-muted)}
+.cbar i{width:9px;height:9px;border-radius:50%;background:var(--artifact-line)}
+.cbar i:first-child{background:var(--artifact-red)}
+.cbar span{margin-left:auto}
+.cbody{padding:22px 24px;flex:1;display:flex;flex-direction:column;gap:18px}
+.qline{display:flex;gap:12px;align-items:flex-start;font-size:18px;min-height:30px}
+.qline .who{flex:none;width:28px;height:28px;border-radius:50%;background:var(--artifact-slate);color:var(--artifact-ink);font-size:12px;display:grid;place-items:center;font-weight:700}
+.caret{display:inline-block;width:2px;height:20px;background:var(--artifact-lime);vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.srcs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.src{border:1px solid var(--artifact-line);border-radius:10px;padding:10px 11px;font-size:13px;color:var(--artifact-faint);background:var(--artifact-surface);transition:all .35s}
+.src small{display:block;font-size:11px;margin-top:2px;color:var(--artifact-faint)}
+.src.on{border-color:var(--artifact-lime);color:var(--artifact-ink);background:var(--artifact-lime-soft);box-shadow:0 0 18px color-mix(in srgb,#7FFF00 18%,transparent)}
+.src.on small{color:var(--artifact-muted)}
+.steps{font-family:var(--artifact-mono);font-size:12.5px;color:var(--artifact-muted);display:flex;flex-direction:column;gap:5px;min-height:86px}
+.steps div{opacity:0;transform:translateX(-6px);transition:all .3s}
+.steps div.show{opacity:1;transform:none}
+.steps div::before{content:"✓ ";color:var(--artifact-lime)}
+.ans{border-radius:14px;padding:18px 20px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);font-size:15px;opacity:0;transform:translateY(8px);transition:all .45s}
+.ans.show{opacity:1;transform:none}
+.ans h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.ans h4 i{width:18px;height:18px;border-radius:5px;background:var(--artifact-red);display:inline-block}
+.ans ul{margin:0;padding-left:18px}
+.ans li{margin-bottom:5px}
+.ans sup{font-family:var(--artifact-mono);font-size:10.5px;color:var(--artifact-lime);margin-left:2px}
+.ans .perm{margin-top:12px;font-size:12.5px;color:var(--artifact-muted);font-family:var(--artifact-mono)}
+.fict{font-size:12px;color:var(--artifact-faint);margin-top:10px}
+
+/* layer stack */
+.stack{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start}
+.lyr{border-radius:18px;border:1px solid var(--artifact-line);padding:18px 20px;background:var(--artifact-surface);color:var(--artifact-ink);margin-bottom:12px}
+.lyr .kicker{margin-bottom:12px;display:block}
+.chips4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chipx{border:1px dashed var(--artifact-line);border-radius:10px;padding:10px;font-size:13.5px;text-align:center;color:var(--artifact-ink)}
+.chipx small{display:block;font-size:11.5px;color:var(--artifact-muted)}
+.core{border-radius:18px;padding:22px 22px;margin-bottom:12px;background:linear-gradient(120deg,color-mix(in srgb,#E80033 22%,#111A22),#111A22 55%,color-mix(in srgb,#7FFF00 10%,#111A22));color:var(--artifact-ink);border:1px solid color-mix(in srgb,#E80033 45%,#22303C);box-shadow:0 0 50px color-mix(in srgb,#E80033 14%,transparent);position:relative;overflow:hidden}
+.core::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-40%;background:linear-gradient(90deg,transparent,color-mix(in srgb,#FFFFFF 7%,transparent),transparent);animation:sweep 5s linear infinite}
+@keyframes sweep{to{left:120%}}
+.core .t{font-size:19px;font-weight:700;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.core .t span{font-family:var(--artifact-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-muted);font-weight:400}
+.caps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.caps div{border:1px solid color-mix(in srgb,#EEF2F5 14%,transparent);border-radius:10px;padding:9px;font-size:12.5px;line-height:1.3;color:var(--artifact-ink);background:color-mix(in srgb,#080C10 35%,transparent)}
+.sysg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sys{all:unset;cursor:pointer;border:1px solid var(--artifact-line);border-radius:12px;padding:12px;font-size:14px;line-height:1.25;color:var(--artifact-ink);background:var(--artifact-bg-2);transition:all .25s}
+.sys small{display:block;font-size:11.5px;color:var(--artifact-muted);margin-top:3px}
+.sys .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.d.native{background:var(--artifact-teal);box-shadow:0 0 8px var(--artifact-teal)}
+.d.bridge{background:var(--artifact-sage)}
+.d.custom{background:var(--artifact-lime);box-shadow:0 0 8px var(--artifact-lime-glow)}
+.sys:hover{border-color:var(--artifact-muted)}
+.sys.sel{border-color:var(--artifact-red);background:var(--artifact-red-soft);color:var(--artifact-ink)}
+.sys:focus-visible{outline:2px solid var(--artifact-lime);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--artifact-muted);margin-top:12px}
+.detail{position:sticky;top:84px;border-radius:18px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);padding:24px}
+.detail h3{font-size:22px;margin:6px 0 10px}
+.badge{display:inline-block;font-size:12px;padding:4px 11px;border-radius:999px;margin-bottom:14px;font-family:var(--artifact-mono)}
+.badge.native{background:var(--artifact-teal-soft);color:var(--artifact-ink)}
+.badge.bridge{background:color-mix(in srgb,#829995 18%,#111A22);color:var(--artifact-ink)}
+.badge.custom{background:var(--artifact-lime-soft);color:var(--artifact-ink)}
+.detail p{font-size:14.5px;margin:0 0 12px;color:var(--artifact-ink)}
+.detail .gets{color:var(--artifact-muted)}
+
+/* earnings */
+.seg{display:inline-flex;padding:4px;border-radius:999px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);gap:2px}
+.seg button{all:unset;cursor:pointer;padding:8px 18px;border-radius:999px;font-size:14px;color:var(--artifact-muted);background:transparent}
+.seg button[aria-selected="true"]{background:var(--artifact-ink);color:var(--artifact-bg)}
+.seg button:focus-visible{outline:2px solid var(--artifact-lime)}
+.qwrap{margin-top:28px}
+.qpanel{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.qpanel[hidden]{display:none}
+.qk{border-radius:16px;padding:20px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink)}
+.qk .v{font-size:32px;font-weight:700;letter-spacing:-.02em}
+.qk .l{font-size:13px;color:var(--artifact-muted);margin-top:4px}
+.qnotes{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:14px 26px;margin-top:10px}
+.qnotes div{border-top:1px solid var(--artifact-line);padding-top:14px}
+.qnotes b{display:block;font-size:15px;margin-bottom:4px}
+.qnotes span{font-size:14px;color:var(--artifact-muted)}
+.quote{margin:44px 0 0;padding:34px 36px;border-radius:20px;background:linear-gradient(120deg,var(--artifact-red-soft),var(--artifact-surface));color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.quote p{font-size:24px;line-height:1.35;letter-spacing:-.01em;margin:0 0 14px}
+.quote cite{font-style:normal;font-size:13.5px;color:var(--artifact-muted)}
+
+/* explorer */
+.xtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.xtab{all:unset;cursor:pointer;padding:9px 15px;border-radius:999px;border:1px solid var(--artifact-line);font-size:13.5px;color:var(--artifact-muted);background:var(--artifact-surface)}
+.xtab[aria-selected="true"]{background:var(--artifact-red);border-color:var(--artifact-red);color:var(--artifact-on-red)}
+.xtab:focus-visible{outline:2px solid var(--artifact-lime);outline-offset:2px}
+.xpanel{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.xpanel[hidden]{display:none}
+.xl,.xr{border-radius:20px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);padding:28px}
+.xl h3{font-size:28px;letter-spacing:-.02em;margin:0 0 8px;line-height:1.15}
+.xl .tie{color:var(--artifact-muted);font-size:15px;margin:0 0 22px}
+.xl h4,.xr h4{font-family:var(--artifact-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-muted);margin:0 0 8px;font-weight:400}
+.xl .agent{font-size:16px;margin:0}
+.xl .agent b{color:var(--artifact-lime)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
+.tag{font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--artifact-line);color:var(--artifact-ink);background:var(--artifact-bg-2)}
+.xr{background:var(--artifact-bg-2);display:flex;flex-direction:column;gap:20px}
+.prompt{font-family:var(--artifact-mono);font-size:14px;line-height:1.5;padding:16px;border-radius:12px;border:1px solid color-mix(in srgb,#7FFF00 30%,#22303C);background:var(--artifact-lime-soft);color:var(--artifact-ink)}
+.prompt::before{content:"› ";color:var(--artifact-lime)}
+.lever{font-size:15px;color:var(--artifact-ink)}
+.lever b{display:block;color:var(--artifact-red-hi);font-size:13px;font-family:var(--artifact-mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;font-weight:400}
+
+/* copilot */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.vcol{border-radius:20px;padding:28px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink)}
+.vcol.g{border-color:color-mix(in srgb,#E80033 50%,#22303C);background:linear-gradient(160deg,var(--artifact-red-soft),var(--artifact-surface) 60%)}
+.vcol h3{margin:0 0 18px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.vcol h3 span{font-family:var(--artifact-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--artifact-red);color:var(--artifact-on-red);font-weight:400}
+.vrow{padding:12px 0;border-top:1px solid var(--artifact-line);font-size:15px}
+.vrow b{display:block;font-family:var(--artifact-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-muted);margin-bottom:4px;font-weight:400}
+.vcol.c .vrow{color:var(--artifact-muted)}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.path{border-radius:18px;padding:22px 24px;border:1px solid var(--artifact-line);background:var(--artifact-bg-2);color:var(--artifact-ink)}
+.path.rec{border-color:var(--artifact-lime);box-shadow:0 0 30px color-mix(in srgb,#7FFF00 8%,transparent)}
+.path .kicker{color:var(--artifact-lime)}
+.path h3{margin:8px 0 8px;font-size:18px}
+.path p{margin:0;color:var(--artifact-muted);font-size:14.5px}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 420px;gap:26px;align-items:start}
+.inputs{border-radius:20px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);padding:28px}
+.ctl{margin-bottom:22px}
+.ctl:last-child{margin-bottom:0}
+.ctl label{display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:8px;gap:10px}
+.ctl output{font-family:var(--artifact-mono);color:var(--artifact-lime)}
+.ctl .hint{font-size:12px;color:var(--artifact-faint);margin-top:5px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:99px;background:var(--artifact-line);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--artifact-lime);box-shadow:0 0 12px var(--artifact-lime-glow);cursor:pointer;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--artifact-lime);border:0;cursor:pointer}
+input[type=range]:disabled{opacity:.35}
+.result{position:sticky;top:84px;border-radius:22px;padding:30px;background:radial-gradient(500px 300px at 100% 0%,color-mix(in srgb,#E80033 24%,transparent),transparent 70%),var(--artifact-surface-2);color:var(--artifact-ink);border:1px solid var(--artifact-line);overflow:hidden}
+.result .big{font-size:58px;font-weight:700;letter-spacing:-.035em;line-height:1;margin:10px 0 6px;color:var(--artifact-lime);text-shadow:0 0 30px var(--artifact-lime-glow)}
+.result .sub{font-size:13.5px;color:var(--artifact-muted);margin-bottom:22px}
+.mix{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--artifact-line);margin-bottom:8px}
+.mix i{display:block;height:100%;transition:width .4s}
+.mix .m1{background:var(--artifact-lime)}
+.mix .m2{background:var(--artifact-red)}
+.mix .m3{background:var(--artifact-teal)}
+.rr{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--artifact-line);font-size:14.5px}
+.rr b{font-family:var(--artifact-mono);font-weight:400}
+.rr .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px}
+.note{font-size:12px;color:var(--artifact-faint);margin-top:14px;line-height:1.5}
+
+/* roadmap */
+.road{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.road::before{content:"";position:absolute;left:0;right:0;top:9px;height:2px;background:linear-gradient(90deg,var(--artifact-red),var(--artifact-lime))}
+.ph{position:relative;padding-top:36px}
+.ph::before{content:"";position:absolute;top:0;left:0;width:20px;height:20px;border-radius:50%;background:var(--artifact-bg);border:2px solid var(--artifact-lime);box-shadow:0 0 14px var(--artifact-lime-glow)}
+.ph:first-child::before{border-color:var(--artifact-red);box-shadow:0 0 14px var(--artifact-red-glow)}
+.ph .when{font-family:var(--artifact-mono);font-size:12px;color:var(--artifact-lime);letter-spacing:.06em}
+.ph h3{font-size:22px;margin:6px 0 10px}
+.ph ul{margin:0;padding-left:18px;font-size:14.5px;color:var(--artifact-muted)}
+.ph li{margin-bottom:6px}
+.gate{margin-top:14px;font-size:13px;padding:11px 13px;border-radius:12px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink)}
+.gate b{color:var(--artifact-red-hi);font-weight:700}
+
+/* trust */
+.trust{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tr{border-radius:18px;padding:24px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink)}
+.tr .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--artifact-teal-soft);color:var(--artifact-teal);font-family:var(--artifact-mono);font-size:14px;margin-bottom:14px}
+.tr h3{font-size:17px;margin:0 0 8px}
+.tr p{font-size:14px;color:var(--artifact-muted);margin:0}
+
+/* cta */
+.cta{padding:120px 0 80px;position:relative;overflow:hidden}
+.cta::before{content:"";position:absolute;inset:0;background:radial-gradient(800px 400px at 50% 100%,color-mix(in srgb,#E80033 16%,transparent),transparent 70%);pointer-events:none}
+.cta .wrap{position:relative}
+.cta-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:end}
+.nsteps{list-style:none;margin:0;padding:0;counter-reset:n}
+.nsteps li{counter-increment:n;padding:16px 0 16px 48px;border-top:1px solid var(--artifact-line);position:relative;font-size:16px}
+.nsteps li::before{content:counter(n,decimal-leading-zero);position:absolute;left:0;top:17px;font-family:var(--artifact-mono);font-size:13px;color:var(--artifact-lime)}
+.contact{border-radius:22px;padding:30px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid color-mix(in srgb,#7FFF00 35%,#22303C)}
+.contact h3{font-size:26px;margin:10px 0 2px}
+.contact p{margin:0;color:var(--artifact-muted)}
+.contact .btn{margin-top:20px}
+footer{padding:40px 0 70px;border-top:1px solid var(--artifact-line);font-size:12.5px;color:var(--artifact-faint)}
+footer ol{padding-left:18px;margin:10px 0 16px}
+footer li{margin-bottom:4px}
+footer a{color:var(--artifact-muted)}
+
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+.hero .rv{transition-duration:.9s}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .rv{opacity:1;transform:none;transition:none}
+  .core::after,.caret{animation:none}
+  .lcard,.src,.ans,.steps div,.mix i{transition:none}
+}
+@media screen and (max-width:960px){
+  .nav nav{display:none}
+  .stats,.lens,.trust{grid-template-columns:1fr 1fr}
+  .sim,.stack,.calc,.cta-grid,.xpanel,.vs,.paths{grid-template-columns:1fr}
+  .qpanel{grid-template-columns:1fr 1fr}
+  .qnotes{grid-template-columns:1fr}
+  .srcs,.chips4,.sysg{grid-template-columns:repeat(2,1fr)}
+  .caps{grid-template-columns:repeat(2,1fr)}
+  .road{grid-template-columns:1fr 1fr;gap:34px 16px}
+  .road::before{display:none}
+  .detail,.result{position:static}
+  section.s{padding:80px 0}
+}
+@media screen and (max-width:560px){
+  .stats,.lens,.trust,.road,.qpanel{grid-template-columns:1fr}
+}
+@media print{
+  :root{--artifact-bg:#FFFFFF;--artifact-bg-2:#FFFFFF;--artifact-surface:#FFFFFF;--artifact-surface-2:#FFFFFF;--artifact-ink:#111111;--artifact-muted:#444444;--artifact-faint:#666666;--artifact-line:#DDDDDD;--artifact-lime:#3F7F00;--artifact-red-hi:#E80033}
+  .nav,.progress,#net,.scrollcue{display:none}
+  .hero{min-height:auto;padding:30px 0}
+  .rv{opacity:1;transform:none}
+  .qpanel[hidden],.xpanel[hidden]{display:grid}
+  .detail,.result{position:static}
+  h1 em,h1 .hl-chartreuse,.result .big{text-shadow:none}
+}
+@page { size: auto !important; }
+</style>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+
+<header class="nav" id="nav" data-glean-id="nav">
+  <div class="wrap">
+    <div class="brand" data-glean-edit-id="t-5d9c90bd"><span>Dow</span> × Glean</div>
+    <nav aria-label="Sections" data-glean-edit-id="t-3cae0a7c">
+      <a href="#lens">For Lisa</a>
+      <a href="#demo">See it work</a>
+      <a href="#layer">The layer</a>
+      <a href="#market">Priorities</a>
+      <a href="#across">Across Dow</a>
+      <a href="#copilot">Copilot</a>
+      <a href="#value">Value</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#next">Next steps</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="top" data-glean-id="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div class="prepared rv" data-glean-id="hero-prepared" data-glean-edit-id="t-f7914c23"><i></i>Prepared for Lisa Williams · Dow · November 2026</div>
+      <h1 class="rv" data-glean-id="hero-title" data-glean-edit-id="t-07f0e672">An AI Strategy that <em>Transforms to Outperform</em>. One intelligence layer that <em>exceeds expectations</em> and delivers <span class="hl-chartreuse">reducing cost</span> while <span class="hl-chartreuse">increasing productivity</span>.</h1>
+      <p class="lede rv" data-glean-id="hero-lede" data-glean-edit-id="t-a746d2d3">Glean connects SAP, Salesforce, Palantir, Workday, ServiceNow, Microsoft 365, and the Dow data hub in one permission-aware layer. Every Dow employee, and every AI tool they use, works from the same enterprise knowledge.</p>
+      <div class="btns rv" data-glean-edit-id="t-6123b45c">
+        <a class="btn primary" href="#demo">See it work ›</a>
+        <a class="btn" href="#value">Model the value</a>
+      </div>
+    </div>
+  </div>
+  <div class="scrollcue" aria-hidden="true" data-glean-edit-id="t-b2dc2643">Scroll</div>
+</section>
+
+<!-- STATS -->
+<div class="band" data-glean-id="stats">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat rv" data-glean-id="stat-t2o"><div class="v" data-glean-edit-id="t-3f5abe47"><span class="count" data-to="2" data-pre="~$" data-suf="B">~$2B</span></div><div class="l" data-glean-edit-id="t-de0000b1">Transform to Outperform uplift targeted by the end of 2027</div></div>
+      <div class="stat rv" data-glean-id="stat-selfhelp"><div class="v" data-glean-edit-id="t-3a6d78af"><span class="count" data-to="1.3" data-dec="1" data-pre="&gt;$" data-suf="B">&gt;$1.3B</span></div><div class="l" data-glean-edit-id="t-bf17cc9f">2026 self-help benefits Dow has committed to</div></div>
+      <div class="stat rv" data-glean-id="stat-roles"><div class="v" data-glean-edit-id="t-fe5dd85e"><span class="count" data-to="4500" data-sep="1">4,500</span></div><div class="l" data-glean-edit-id="t-f73dc104">Fewer Dow roles. Knowledge has to stay with the people who remain</div></div>
+      <div class="stat lime rv" data-glean-id="stat-delivered"><div class="v" data-glean-edit-id="t-eb47828e"><span class="count" data-to="450" data-pre="~$" data-suf="M">~$450M</span></div><div class="l" data-glean-edit-id="t-37652d0c">Delivered through Q3 2026, ahead of the initial schedule</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- LENS -->
+<section class="s" id="lens" data-glean-id="sec-lens">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-7a742fdc"><b>01</b> · Through your lens</span>
+      <h2 data-glean-edit-id="t-dd847d39">AI transformation is a people transformation.</h2>
+      <p data-glean-edit-id="t-9894b004">Dow is changing how work gets done, not just how much it costs. Here are three outcomes we would build the program around, with the employee at the center.</p>
+    </div>
+    <div class="lens">
+      <div class="lcard rv" data-glean-id="lens-operationalize"><div class="glow"></div><span class="num" data-glean-edit-id="t-a5507f70">01 · Operationalize AI</span><h3 data-glean-edit-id="t-e5c3c1f8">Give every employee AI that already knows Dow</h3><p data-glean-edit-id="t-0f8d40fe">Every employee gets one assistant grounded in Dow’s own systems, documents, and experts. Adoption no longer depends on who knows how to prompt.</p><div class="out" data-glean-edit-id="t-3602c40e"><b>Outcome:</b> broad, measurable daily use across sites, functions, and roles</div></div>
+      <div class="lcard rv" data-glean-id="lens-workforce"><div class="glow"></div><span class="num" data-glean-edit-id="t-a474be10">02 · Total workforce knowledge</span><h3 data-glean-edit-id="t-c4eb2e30">Keep decades of know-how working for Dow</h3><p data-glean-edit-id="t-7b9efc4b">Expertise held by employees and contractors is captured from procedures, tickets, and conversations, so it stays answerable after a role changes.</p><div class="out" data-glean-edit-id="t-c35fb32d"><b>Outcome:</b> faster handovers, quicker ramp-up, and less knowledge lost in transitions</div></div>
+      <div class="lcard rv" data-glean-id="lens-experience"><div class="glow"></div><span class="num" data-glean-edit-id="t-7accdf48">03 · Experience that creates value</span><h3 data-glean-edit-id="t-bc42191d">Make a better workday show up in the P&amp;L</h3><p data-glean-edit-id="t-498647e0">People spend less time searching, re-asking, and rebuilding context, and more time on the work Transform to Outperform depends on.</p><div class="out" data-glean-edit-id="t-35372280"><b>Outcome:</b> hours returned every week, tracked against Dow’s self-help goals</div></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- DEMO -->
+<section class="s" id="demo" data-glean-id="sec-demo">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-dc2b8ed2"><b>02</b> · See it work</span>
+      <h2 data-glean-edit-id="t-d3ad4b02">Ask one question. Glean searches all of Dow.</h2>
+      <p data-glean-edit-id="t-d5f2f347">Pick a scenario and watch Glean find the right systems, respect each person’s access, and return one cited answer.</p>
+    </div>
+    <div class="sim rv">
+      <div class="prompts" id="prompts">
+        <button class="pbtn" type="button" aria-pressed="true" data-s="s1" data-glean-id="sim-handover"><small>People · role transition</small>I just inherited the Terneuzen contractor program. What’s in flight?</button>
+        <button class="pbtn" type="button" aria-pressed="false" data-s="s2" data-glean-id="sim-scale"><small>AI transformation</small>Which AI use cases are ready to scale, and who is using them?</button>
+        <button class="pbtn" type="button" aria-pressed="false" data-s="s3" data-glean-id="sim-turnaround"><small>Manufacturing · IPARC</small>What does the Unit 4 turnaround slip affect?</button>
+        <button class="pbtn" type="button" aria-pressed="false" data-s="s4" data-glean-id="sim-qbr"><small>Commercial</small>Prep me for the data center customer QBR.</button>
+      </div>
+      <div class="console" data-glean-id="sim-console" data-skip-annotation aria-live="polite">
+        <div class="cbar"><i></i><i></i><i></i><span>Glean Assistant · Dow tenant</span></div>
+        <div class="cbody">
+          <div class="qline"><span class="who">LW</span><span id="qtext"></span><span class="caret" id="caret"></span></div>
+          <div class="srcs" id="srcs">
+            <div class="src" data-k="workday">Workday<small>people &amp; org</small></div>
+            <div class="src" data-k="snow">ServiceNow<small>tickets &amp; KB</small></div>
+            <div class="src" data-k="sap">SAP<small>orders · PM · POs</small></div>
+            <div class="src" data-k="m365">Microsoft 365<small>SharePoint · Teams</small></div>
+            <div class="src" data-k="sfdc">Salesforce<small>accounts · opps</small></div>
+            <div class="src" data-k="palantir">Palantir<small>planning outputs</small></div>
+            <div class="src" data-k="dbx">Databricks<small>dashboards · Genie</small></div>
+            <div class="src" data-k="glean">Glean Insights<small>adoption &amp; agents</small></div>
+          </div>
+          <div class="steps" id="steps"></div>
+          <div class="ans" id="ans"></div>
+        </div>
+      </div>
+    </div>
+    <p class="fict" data-glean-edit-id="t-3343917d">Illustrative scenarios with fictional people, sites, and data. They are not live Dow systems.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- LAYER -->
+<section class="s" id="layer" data-glean-id="sec-layer">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-fbbd5395"><b>03</b> · The intelligence layer</span>
+      <h2 data-glean-edit-id="t-a61ed522">Connect each system once, and every AI tool benefits.</h2>
+      <p data-glean-edit-id="t-a43a44e1">Select a system to see exactly how Glean connects to it. Nothing is migrated, and no ontology is rebuilt.</p>
+    </div>
+    <div class="stack rv">
+      <div data-glean-id="layer-diagram">
+        <div class="lyr">
+          <span class="kicker" data-glean-edit-id="t-9d28d034">Where people work</span>
+          <div class="chips4">
+            <div class="chipx" data-glean-edit-id="t-92415be2">Glean Assistant<small>web · mobile</small></div>
+            <div class="chipx" data-glean-edit-id="t-b2ca28d8">Microsoft Teams<small>in the flow of work</small></div>
+            <div class="chipx" data-glean-edit-id="t-5a5cd87e">Microsoft Copilot<small>via Glean MCP</small></div>
+            <div class="chipx" data-glean-edit-id="t-9d0ad3c1">Dow agents &amp; apps<small>APIs · Palantir AIP</small></div>
+          </div>
+        </div>
+        <div class="core" data-glean-id="layer-core">
+          <div class="t" data-glean-edit-id="t-1e4f0fb1">Glean · Dow intelligence layer <span>dedicated Dow tenant</span></div>
+          <div class="caps">
+            <div data-glean-edit-id="t-9e56b9f3">Permission-aware connectors &amp; index</div>
+            <div data-glean-edit-id="t-fcb5a0a8">Enterprise Graph of people, sites &amp; work</div>
+            <div data-glean-edit-id="t-7d23cc1b">Model Hub with OpenAI, Anthropic, Gemini &amp; more</div>
+            <div data-glean-edit-id="t-ea162d70">Agents &amp; reusable skills</div>
+            <div data-glean-edit-id="t-5d405278">Governance, audit &amp; spend controls</div>
+          </div>
+        </div>
+        <div class="lyr">
+          <span class="kicker" data-glean-edit-id="t-d07b7317">Dow systems of record &amp; insight</span>
+          <div class="sysg">
+            <button class="sys" type="button" data-sys="sap" data-glean-id="sys-sap"><span class="d bridge"></span>SAP<small>ERP · finance · PM</small></button>
+            <button class="sys sel" type="button" data-sys="sfdc" data-glean-id="sys-sfdc"><span class="d native"></span>Salesforce<small>accounts · cases</small></button>
+            <button class="sys" type="button" data-sys="palantir" data-glean-id="sys-palantir"><span class="d custom"></span>Palantir<small>Foundry · AIP</small></button>
+            <button class="sys" type="button" data-sys="dbx" data-glean-id="sys-dbx"><span class="d native"></span>Databricks<small>Dow data hub</small></button>
+            <button class="sys" type="button" data-sys="workday" data-glean-id="sys-workday"><span class="d native"></span>Workday<small>people · org</small></button>
+            <button class="sys" type="button" data-sys="snow" data-glean-id="sys-snow"><span class="d native"></span>ServiceNow<small>ITSM · HR · KB</small></button>
+            <button class="sys" type="button" data-sys="m365" data-glean-id="sys-m365"><span class="d native"></span>Microsoft 365<small>SharePoint · Teams</small></button>
+            <button class="sys" type="button" data-sys="ops" data-glean-id="sys-ops"><span class="d custom"></span>Plant systems<small>MES · reliability</small></button>
+          </div>
+          <div class="legend" data-glean-edit-id="t-a6ffbcb3"><span><span class="d native"></span>Native connector</span><span><span class="d bridge"></span>Via data hub or connector, scoped in pilot</span><span><span class="d custom"></span>Indexing API / MCP</span></div>
+        </div>
+      </div>
+      <aside class="detail" data-glean-id="layer-detail" data-skip-annotation aria-live="polite">
+        <span class="kicker">How Glean connects</span>
+        <h3 id="dT">Salesforce</h3>
+        <span class="badge native" id="dB">Native connector</span>
+        <p id="dH">Glean indexes Accounts, Contacts, Opportunities, Cases, Tasks, Campaigns, Knowledge, and the other objects Dow selects. It also fetches fresh, permission-aware records when someone asks.</p>
+        <p class="gets" id="dG">Unlocks account briefs that combine CRM history with technical service notes, contracts, and email, supporting the commercial pipeline discipline Dow described in Q3.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- MARKET -->
+<section class="s" id="market" data-glean-id="sec-market">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-d7286060"><b>04</b> · What Dow told the market</span>
+      <h2 data-glean-edit-id="t-0771f1cf">Two quarters with one message: self-help, productivity, and disciplined growth.</h2>
+      <p data-glean-edit-id="t-2a3ea677">Dow’s Q2 and Q3 2026 earnings calls and the September investor conference, side by side.</p>
+    </div>
+    <div class="seg rv" role="tablist" aria-label="Quarter">
+      <button type="button" role="tab" id="tq3" aria-controls="pq3" aria-selected="true" data-q="q3">Q3 2026 · Oct 22</button>
+      <button type="button" role="tab" id="tq2" aria-controls="pq2" aria-selected="false" data-q="q2">Q2 2026 · Jul 23</button>
+    </div>
+    <div class="qwrap rv">
+      <div class="qpanel" id="pq3" role="tabpanel" aria-labelledby="tq3" data-glean-id="panel-q3">
+        <div class="qk"><div class="v" data-glean-edit-id="t-f8dcbd40">$11.3B</div><div class="l" data-glean-edit-id="t-365280d8">Net sales, +13% YoY</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-9d5d74d5">$1.55B</div><div class="l" data-glean-edit-id="t-616970f8">Op. EBITDA, +$685M YoY</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-69a3b670">~70%</div><div class="l" data-glean-edit-id="t-28337240">Role reductions implemented</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-866bbec2">~$1.5B</div><div class="l" data-glean-edit-id="t-f942277b">Q4 Op. EBITDA outlook</div></div>
+        <div class="qnotes">
+          <div data-glean-id="q3-site" data-glean-edit-id="t-ffeec488"><b>Site transformation playbook</b><span>Deployed at the largest sites, focused on maintenance productivity, energy, and asset utilization</span></div>
+          <div data-glean-id="q3-growth" data-glean-edit-id="t-c7961976"><b>Growth platforms</b><span>AI infrastructure and mobility, pairing materials science and digital tools with customers</span></div>
+          <div data-glean-id="q3-pipeline" data-glean-edit-id="t-5a4fe735"><b>Pipeline discipline</b><span>“Using data more efficiently” to strengthen the commercial pipeline</span></div>
+          <div data-glean-id="q3-cash" data-glean-edit-id="t-62de8050"><b>Cash focus</b><span>More than $400M of working capital released in Q3, and ~$600M of debt reduced year to date</span></div>
+          <div data-glean-id="q3-logistics" data-glean-edit-id="t-6285f5a9"><b>Logistics strain</b><span>Rhine low water and Middle East disruption in Europe</span></div>
+          <div data-glean-id="q3-t2o" data-glean-edit-id="t-9a148ecf"><b>Transform to Outperform</b><span>~$250M delivered in Q3, on track for ~$700M in 2026</span></div>
+        </div>
+      </div>
+      <div class="qpanel" id="pq2" role="tabpanel" aria-labelledby="tq2" hidden data-glean-id="panel-q2">
+        <div class="qk"><div class="v" data-glean-edit-id="t-b713a2df">$12.1B</div><div class="l" data-glean-edit-id="t-da27b633">Net sales, +20% YoY</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-61a531e2">$2.3B</div><div class="l" data-glean-edit-id="t-15e0d35b">Op. EBITDA</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-f710746e">~$700M</div><div class="l" data-glean-edit-id="t-62b82016">2026 target, upsized by ~$200M</div></div>
+        <div class="qk"><div class="v" data-glean-edit-id="t-1ca79d4e">55%</div><div class="l" data-glean-edit-id="t-d9277a1e">Role reductions implemented</div></div>
+        <div class="qnotes">
+          <div data-glean-id="q2-cost" data-glean-edit-id="t-68a16f42"><b>$1B cost actions complete</b><span>The 2026 self-help commitment was raised to more than $1.3B</span></div>
+          <div data-glean-id="q2-europe" data-glean-edit-id="t-7e8623b8"><b>European asset actions</b><span>Barry shutdown, Terneuzen restart, and Böhlen on track for 2027</span></div>
+          <div data-glean-id="q2-priorities" data-glean-edit-id="t-44a3a56e"><b>Three priorities</b><span>Growth and innovation, portfolio competitiveness, and capital allocation</span></div>
+          <div data-glean-id="q2-datacenter" data-glean-edit-id="t-7105bcb0"><b>Data center growth</b><span>Launched the Coolant Care Network</span></div>
+          <div data-glean-id="q2-lowcarbon" data-glean-edit-id="t-c659af97"><b>Low-carbon partnerships</b><span>Long-term agreements with P&amp;G and Univar Solutions</span></div>
+          <div data-glean-id="q2-capex" data-glean-edit-id="t-be8bdb02"><b>Disciplined spend</b><span>~$2.5B CapEx, with deleveraging prioritized</span></div>
+        </div>
+      </div>
+    </div>
+    <figure class="quote rv" data-glean-id="cfo-quote">
+      <p data-glean-edit-id="t-8e45e1c2">“We’re focused on eliminating work, automating work… it’s not a smaller number of colleagues that are doing the same amount of work and doing it the same way.”</p>
+      <cite data-glean-edit-id="t-1350fbd9">Jeff Tate, CFO · Morgan Stanley Laguna Conference · September 2026</cite>
+    </figure>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ACROSS -->
+<section class="s" id="across" data-glean-id="sec-across">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-f2730d8c"><b>05</b> · Across every Dow business</span>
+      <h2 data-glean-edit-id="t-c1f37b7e">One platform, with a high-value agent for each area.</h2>
+      <p data-glean-edit-id="t-80d6fff6">Each area ties to a stated Dow priority, joins the right systems, and removes work instead of adding another tool.</p>
+    </div>
+    <div class="xtabs rv" role="tablist" aria-label="Business area" id="xtabs">
+      <button class="xtab" type="button" role="tab" id="xt-hr" aria-controls="x-hr" aria-selected="true">People &amp; HR</button>
+      <button class="xtab" type="button" role="tab" id="xt-mfg" aria-controls="x-mfg" aria-selected="false">Manufacturing &amp; sites</button>
+      <button class="xtab" type="button" role="tab" id="xt-psp" aria-controls="x-psp" aria-selected="false">Packaging &amp; Specialty Plastics</button>
+      <button class="xtab" type="button" role="tab" id="xt-iii" aria-controls="x-iii" aria-selected="false">Industrial Intermediates</button>
+      <button class="xtab" type="button" role="tab" id="xt-pmc" aria-controls="x-pmc" aria-selected="false">Performance Materials</button>
+      <button class="xtab" type="button" role="tab" id="xt-scl" aria-controls="x-scl" aria-selected="false">Supply chain</button>
+      <button class="xtab" type="button" role="tab" id="xt-src" aria-controls="x-src" aria-selected="false">Procurement</button>
+      <button class="xtab" type="button" role="tab" id="xt-com" aria-controls="x-com" aria-selected="false">Commercial</button>
+      <button class="xtab" type="button" role="tab" id="xt-fin" aria-controls="x-fin" aria-selected="false">Finance</button>
+      <button class="xtab" type="button" role="tab" id="xt-it" aria-controls="x-it" aria-selected="false">IT</button>
+      <button class="xtab" type="button" role="tab" id="xt-svc" aria-controls="x-svc" aria-selected="false">Dow Services &amp; IPARCs</button>
+    </div>
+    <div class="rv">
+      <div class="xpanel" id="x-hr" role="tabpanel" aria-labelledby="xt-hr" data-glean-id="x-hr">
+        <div class="xl"><h3 data-glean-edit-id="t-0b025356">People &amp; HR</h3><p class="tie" data-glean-edit-id="t-f2abc23f">With about 4,500 fewer roles, the people who remain need instant access to policy, process, and institutional knowledge.</p><h4 data-glean-edit-id="t-f182692b">Systems joined</h4><div class="tags" data-glean-edit-id="t-e7538ffb"><span class="tag">Workday</span><span class="tag">ServiceNow HR</span><span class="tag">SharePoint</span><span class="tag">Teams</span></div><h4 data-glean-edit-id="t-a0956794">Agent</h4><p class="agent" data-glean-edit-id="t-b0f9c8b8"><b>Role transition agent:</b> builds a handover pack for any reassigned scope, covering open work, key contacts, recurring decisions, and where the documents live.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-dc7bd54b">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-3b7022b5">Which of my team’s open HR cases relate to the contractor transition, and what policy applies?</div></div><div class="lever" data-glean-edit-id="t-536bbdf1"><b>Value lever</b>Faster time-to-productivity in changed roles, plus HR ticket deflection</div></div>
+      </div>
+      <div class="xpanel" id="x-mfg" role="tabpanel" aria-labelledby="xt-mfg" hidden data-glean-id="x-mfg">
+        <div class="xl"><h3 data-glean-edit-id="t-803ddb6b">Manufacturing &amp; sites</h3><p class="tie" data-glean-edit-id="t-cd384221">The site transformation playbook is complete at 6 of the largest sites, with 3 more underway.</p><h4 data-glean-edit-id="t-2ae68f7d">Systems joined</h4><div class="tags" data-glean-edit-id="t-62f72101"><span class="tag">SAP PM</span><span class="tag">Reliability AI outputs</span><span class="tag">Palantir</span><span class="tag">SharePoint</span></div><h4 data-glean-edit-id="t-c76cb204">Agent</h4><p class="agent" data-glean-edit-id="t-b89ccfa7"><b>Site playbook agent:</b> turns each completed site’s lessons, work orders, and procedures into answers for the next site team.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-2b73e61d">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-0cf317ef">What did the Gulf Coast cracker team change to reach record production, and which steps apply to our furnaces?</div></div><div class="lever" data-glean-edit-id="t-d2ad6be0"><b>Value lever</b>Scales the playbook to more sites with less expert time</div></div>
+      </div>
+      <div class="xpanel" id="x-psp" role="tabpanel" aria-labelledby="xt-psp" hidden data-glean-id="x-psp">
+        <div class="xl"><h3 data-glean-edit-id="t-101eb34b">Packaging &amp; Specialty Plastics</h3><p class="tie" data-glean-edit-id="t-c1eb4bf8">Q3: $5.8B in sales, +18%, driven by integrated polyethylene margins.</p><h4 data-glean-edit-id="t-6f7f38fd">Systems joined</h4><div class="tags" data-glean-edit-id="t-2ed7eff2"><span class="tag">SAP</span><span class="tag">Salesforce</span><span class="tag">Palantir</span><span class="tag">Databricks</span></div><h4 data-glean-edit-id="t-a76d54f0">Agent</h4><p class="agent" data-glean-edit-id="t-bfdb658b"><b>Margin and turnaround brief:</b> combines planning outputs, outage notes, and customer commitments before each S&amp;OP meeting.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-113bba66">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-2e7be62f">Which flexible-packaging customers are exposed if the Gulf Coast turnaround runs 5 days long?</div></div><div class="lever" data-glean-edit-id="t-f7827de5"><b>Value lever</b>Faster S&amp;OP preparation and fewer surprises for customers</div></div>
+      </div>
+      <div class="xpanel" id="x-iii" role="tabpanel" aria-labelledby="xt-iii" hidden data-glean-id="x-iii">
+        <div class="xl"><h3 data-glean-edit-id="t-c6853fad">Industrial Intermediates &amp; Infrastructure</h3><p class="tie" data-glean-edit-id="t-619c1c37">Q3 growth came from AI infrastructure and energy applications in Industrial Solutions.</p><h4 data-glean-edit-id="t-b386b14f">Systems joined</h4><div class="tags" data-glean-edit-id="t-2f8d5d16"><span class="tag">Salesforce</span><span class="tag">R&amp;D docs</span><span class="tag">SAP</span><span class="tag">Teams</span></div><h4 data-glean-edit-id="t-8782889a">Agent</h4><p class="agent" data-glean-edit-id="t-ce780b2a"><b>Application match agent:</b> finds prior formulations, test results, and the experts behind them for every new data center inquiry.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-0ec9d3e6">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-985a8071">Have we qualified a coolant for a hyperscaler before? Who led it, and what were the results?</div></div><div class="lever" data-glean-edit-id="t-2c9a826f"><b>Value lever</b>Faster response in Dow’s fastest-growing end markets</div></div>
+      </div>
+      <div class="xpanel" id="x-pmc" role="tabpanel" aria-labelledby="xt-pmc" hidden data-glean-id="x-pmc">
+        <div class="xl"><h3 data-glean-edit-id="t-ca59abb6">Performance Materials &amp; Coatings</h3><p class="tie" data-glean-edit-id="t-05827fc4">A downstream silicones focus after the Barry siloxanes shutdown, plus a new segment president.</p><h4 data-glean-edit-id="t-e3f7a3be">Systems joined</h4><div class="tags" data-glean-edit-id="t-6f51e7b0"><span class="tag">Salesforce</span><span class="tag">SAP</span><span class="tag">Regulatory docs</span></div><h4 data-glean-edit-id="t-202ed0df">Agent</h4><p class="agent" data-glean-edit-id="t-20de9aaa"><b>Product transition agent:</b> maps the customers, specs, and regulatory files affected by portfolio moves.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-ea99c178">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-09b2cc7b">Which customers bought Barry-sourced siloxanes in the last 24 months, and what is the approved alternate?</div></div><div class="lever" data-glean-edit-id="t-77d94449"><b>Value lever</b>Customer retention through asset actions, and a fast ramp for new leadership</div></div>
+      </div>
+      <div class="xpanel" id="x-scl" role="tabpanel" aria-labelledby="xt-scl" hidden data-glean-id="x-scl">
+        <div class="xl"><h3 data-glean-edit-id="t-206d89b6">Supply chain &amp; logistics</h3><p class="tie" data-glean-edit-id="t-d9943f45">Logistics and network optimization is expected to deliver more than $30M by the end of 2026.</p><h4 data-glean-edit-id="t-380680f2">Systems joined</h4><div class="tags" data-glean-edit-id="t-c37bac43"><span class="tag">SAP</span><span class="tag">Palantir</span><span class="tag">Freight invoices</span><span class="tag">Outlook</span></div><h4 data-glean-edit-id="t-12c73c1b">Agent</h4><p class="agent" data-glean-edit-id="t-f2442612"><b>Disruption impact agent:</b> links a lane delay to orders, agreements, and owners, then drafts notices for a person to approve.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-330c53bc">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-1b858996">With the Rhine low at Kaub, which Q4 EMEAI shipments should move to rail, and what is the cost-to-serve impact?</div></div><div class="lever" data-glean-edit-id="t-3b948c6f"><b>Value lever</b>Gives Dow’s freight-audit agents cross-system context</div></div>
+      </div>
+      <div class="xpanel" id="x-src" role="tabpanel" aria-labelledby="xt-src" hidden data-glean-id="x-src">
+        <div class="xl"><h3 data-glean-edit-id="t-95b1ea23">Procurement &amp; sourcing</h3><p class="tie" data-glean-edit-id="t-8d920bad">Strategic sourcing is expected to deliver more than $70M of structural savings in H2 2026.</p><h4 data-glean-edit-id="t-96d3ad53">Systems joined</h4><div class="tags" data-glean-edit-id="t-1edfe7b8"><span class="tag">SAP / Ariba</span><span class="tag">Contracts</span><span class="tag">Email</span></div><h4 data-glean-edit-id="t-0dcc9372">Agent</h4><p class="agent" data-glean-edit-id="t-a2d24873"><b>RFP and renegotiation agent:</b> assembles spend history, terms, supplier performance, and prior negotiation notes.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-c9258515">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-67150404">Summarize every contract-labor agreement renewing in Q1, with escalators and past concessions.</div></div><div class="lever" data-glean-edit-id="t-f9fb1cae"><b>Value lever</b>More RFPs handled per buyer, and fewer missed renewal terms</div></div>
+      </div>
+      <div class="xpanel" id="x-com" role="tabpanel" aria-labelledby="xt-com" hidden data-glean-id="x-com">
+        <div class="xl"><h3 data-glean-edit-id="t-2111326f">Commercial &amp; technical service</h3><p class="tie" data-glean-edit-id="t-6f523e4f">Q3: “using data more efficiently to ensure stronger commercial pipeline discipline.”</p><h4 data-glean-edit-id="t-35ab3d04">Systems joined</h4><div class="tags" data-glean-edit-id="t-ec572916"><span class="tag">Salesforce</span><span class="tag">Outlook / Teams</span><span class="tag">SAP orders</span></div><h4 data-glean-edit-id="t-afc7edc8">Agent</h4><p class="agent" data-glean-edit-id="t-8b024d4d"><b>Pipeline hygiene agent:</b> flags stale opportunities and proposes Salesforce updates for the account owner to approve.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-fb955979">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-a22a72da">Brief me on this account: open opportunities, the last 90 days of email, and on-time delivery.</div></div><div class="lever" data-glean-edit-id="t-e0766c4f"><b>Value lever</b>More selling time and a forecast leadership can trust</div></div>
+      </div>
+      <div class="xpanel" id="x-fin" role="tabpanel" aria-labelledby="xt-fin" hidden data-glean-id="x-fin">
+        <div class="xl"><h3 data-glean-edit-id="t-5a1bc2fb">Finance &amp; FP&amp;A</h3><p class="tie" data-glean-edit-id="t-e0a27e88">Working capital release, deleveraging, and tracking transformation costs to achieve.</p><h4 data-glean-edit-id="t-23c44600">Systems joined</h4><div class="tags" data-glean-edit-id="t-28b53d3c"><span class="tag">SAP</span><span class="tag">Databricks Genie</span><span class="tag">SharePoint</span></div><h4 data-glean-edit-id="t-e5c29df3">Agent</h4><p class="agent" data-glean-edit-id="t-1ad56ef3"><b>Variance narrative agent:</b> drafts month-end commentary by segment, linked to the underlying data and the owners.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-5715ff10">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-6bcbce7d">Explain the Q4 working-capital variance against plan by segment, with the top three drivers.</div></div><div class="lever" data-glean-edit-id="t-06b056d4"><b>Value lever</b>Faster insight after close, and analyst time redirected to decisions</div></div>
+      </div>
+      <div class="xpanel" id="x-it" role="tabpanel" aria-labelledby="xt-it" hidden data-glean-id="x-it">
+        <div class="xl"><h3 data-glean-edit-id="t-bc31cbdf">IT &amp; service management</h3><p class="tie" data-glean-edit-id="t-da202c70">An AI control tower and governance framework, alongside ServiceNow Now Assist and Microsoft self-service.</p><h4 data-glean-edit-id="t-fd72d4fa">Systems joined</h4><div class="tags" data-glean-edit-id="t-85e7b6e7"><span class="tag">ServiceNow</span><span class="tag">SharePoint</span><span class="tag">Teams</span></div><h4 data-glean-edit-id="t-f00bdd89">Agent</h4><p class="agent" data-glean-edit-id="t-03839c75"><b>Resolver agent:</b> answers from knowledge articles, past incidents, and runbooks, and hands off to a person when it can’t.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-1afcd1b8">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-e7d95932">Has this SAP GUI error been resolved before? Show me the fix and the incident it came from.</div></div><div class="lever" data-glean-edit-id="t-154ebc7b"><b>Value lever</b>Service desk deflection and one governed context source for every AI tool</div></div>
+      </div>
+      <div class="xpanel" id="x-svc" role="tabpanel" aria-labelledby="xt-svc" hidden data-glean-id="x-svc">
+        <div class="xl"><h3 data-glean-edit-id="t-2e5824cd">Dow Services, IPARCs &amp; M&amp;A</h3><p class="tie" data-glean-edit-id="t-161c659f">Tenant services at industrial parks under many separate agreements, plus diligence know-how carried from deal to deal.</p><h4 data-glean-edit-id="t-9288f20a">Systems joined</h4><div class="tags" data-glean-edit-id="t-72bd0058"><span class="tag">Tenant agreements</span><span class="tag">SAP</span><span class="tag">Outage logs</span></div><h4 data-glean-edit-id="t-1b41da6b">Agent</h4><p class="agent" data-glean-edit-id="t-9d8fcd43"><b>Tenant obligation agent:</b> traces any outage to the affected agreements, notice clauses, and owners.</p></div>
+        <div class="xr"><div><h4 data-glean-edit-id="t-1b0af3c0">Ask Glean</h4><div class="prompt" data-glean-edit-id="t-e74256b4">Which IPARC tenants need notice for the Unit 4 steam outage, and by when?</div></div><div class="lever" data-glean-edit-id="t-776b2159"><b>Value lever</b>Contract compliance and reusable diligence playbooks</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- COPILOT -->
+<section class="s" id="copilot" data-glean-id="sec-copilot">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-928ae41a"><b>06</b> · Beyond Copilot</span>
+      <h2 data-glean-edit-id="t-4e3324c7">Copilot covers Microsoft. Dow runs on far more.</h2>
+      <p data-glean-edit-id="t-3000c955">Dow has used Microsoft 365 Copilot well for freight-invoice agents. What it lacks is everything outside Microsoft, plus coordination across the enterprise.</p>
+    </div>
+    <div class="vs rv">
+      <div class="vcol g" data-glean-id="vs-glean">
+        <h3 data-glean-edit-id="t-417536bc">Glean intelligence layer <span>Recommended</span></h3>
+        <div class="vrow" data-glean-edit-id="t-db1fd52b"><b>Reach</b>275+ prebuilt, permission-aware connectors covering SAP data, Salesforce, Workday, ServiceNow, Databricks, and Microsoft 365</div>
+        <div class="vrow" data-glean-edit-id="t-140ae8c7"><b>Context</b>An Enterprise Graph of people, sites, projects, and activity that refreshes automatically</div>
+        <div class="vrow" data-glean-edit-id="t-f985ecc8"><b>Models</b>A model-agnostic Model Hub with OpenAI, Anthropic, Gemini, and open-source models</div>
+        <div class="vrow" data-glean-edit-id="t-dfbc0383"><b>Coordination</b>One governed platform, with adoption, cost, and outcomes visible to the AI control tower</div>
+      </div>
+      <div class="vcol c" data-glean-id="vs-copilot">
+        <h3 data-glean-edit-id="t-af02cb80">Microsoft 365 Copilot</h3>
+        <div class="vrow" data-glean-edit-id="t-92e8bed7"><b>Reach</b>Strongest inside Microsoft 365. Other systems often need extra configuration</div>
+        <div class="vrow" data-glean-edit-id="t-4c985c83"><b>Context</b>Microsoft Graph, centered on M365 content</div>
+        <div class="vrow" data-glean-edit-id="t-4c907ce1"><b>Models</b>Primarily Microsoft-hosted models</div>
+        <div class="vrow" data-glean-edit-id="t-cee5dc4f"><b>Coordination</b>Mostly individual productivity, so value varies by user</div>
+      </div>
+    </div>
+    <div class="paths rv">
+      <div class="path rec" data-glean-id="path-consolidate"><span class="kicker" data-glean-edit-id="t-b24a7ff3">Path A · Consolidate</span><h3 data-glean-edit-id="t-3cdaac56">Glean as Dow’s primary AI platform</h3><p data-glean-edit-id="t-c10f396b">Glean becomes the default assistant and agent platform. Copilot seats are kept only where work is mainly inside Office apps, and the remaining spend is redirected.</p></div>
+      <div class="path" data-glean-id="path-coexist"><span class="kicker" data-glean-edit-id="t-2c5e63ad">Path B · Coexist</span><h3 data-glean-edit-id="t-083ee598">Glean as the context behind Copilot</h3><p data-glean-edit-id="t-9e82267b">Copilot remains the front door, and Glean’s MCP server supplies SAP, Salesforce, and plant context. This means less change but a smaller cost benefit.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- VALUE -->
+<section class="s" id="value" data-glean-id="sec-value">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-ed6f4bb0"><b>07</b> · Value model</span>
+      <h2 data-glean-edit-id="t-fc2baf45">Lower cost and higher productivity, modeled on Dow’s inputs.</h2>
+      <p data-glean-edit-id="t-e5323a29">Every input is an assumption you can adjust. We would replace them with Dow actuals during the pilot.</p>
+    </div>
+    <div class="calc rv">
+      <div class="inputs" data-glean-id="calc-inputs">
+        <div class="seg" role="group" aria-label="Copilot path" style="margin-bottom:26px">
+          <button type="button" id="mA" aria-selected="true">Consolidate</button>
+          <button type="button" id="mB" aria-selected="false">Coexist</button>
+        </div>
+        <div class="ctl"><label for="iU">Knowledge workers in scope <output id="oU"></output></label><input id="iU" type="range" min="2000" max="31000" step="500" value="18000"><div class="hint" data-glean-edit-id="t-d4f1c620">Dow reported about 31,600 employees as of Q3 2026</div></div>
+        <div class="ctl"><label for="iA">Weekly active adoption <output id="oA"></output></label><input id="iA" type="range" min="20" max="95" step="5" value="70"></div>
+        <div class="ctl"><label for="iH">Hours returned per active user per week <output id="oH"></output></label><input id="iH" type="range" min="0.5" max="6" step="0.5" value="2"><div class="hint" data-glean-edit-id="t-df5f8346">Conservative estimate</div></div>
+        <div class="ctl"><label for="iR">Fully loaded cost per hour <output id="oR"></output></label><input id="iR" type="range" min="40" max="150" step="5" value="75"></div>
+        <div class="ctl"><label for="iS">Copilot seats today <output id="oS"></output></label><input id="iS" type="range" min="0" max="31000" step="100" value="6300"><div class="hint" data-glean-edit-id="t-20381867">Placeholder at about 20% of the workforce</div></div>
+        <div class="ctl"><label for="iC">Copilot cost per seat per month <output id="oC"></output></label><input id="iC" type="range" min="20" max="60" step="5" value="30"></div>
+        <div class="ctl"><label for="iX">Seats right-sized <output id="oX"></output></label><input id="iX" type="range" min="0" max="90" step="5" value="60"></div>
+        <div class="ctl"><label for="iT">Annual AI model and token spend <output id="oT"></output></label><input id="iT" type="range" min="0" max="10000000" step="250000" value="1000000"><div class="hint" data-glean-edit-id="t-1509877d">Placeholder. Glean’s published evaluation found off-the-shelf MCP used 30% more tokens</div></div>
+      </div>
+      <aside class="result" data-glean-id="calc-results" data-skip-annotation aria-live="polite">
+        <span class="kicker">Illustrative annual value</span>
+        <div class="big" id="rT">—</div>
+        <div class="sub" id="rS">—</div>
+        <div class="mix" aria-hidden="true"><i class="m1" id="b1"></i><i class="m2" id="b2"></i><i class="m3" id="b3"></i></div>
+        <div class="rr"><span><span class="sw" style="background:var(--artifact-lime)"></span>Productivity capacity</span><b id="rC">—</b></div>
+        <div class="rr"><span><span class="sw" style="background:var(--artifact-red)"></span>License spend redirected</span><b id="rL">—</b></div>
+        <div class="rr"><span><span class="sw" style="background:var(--artifact-teal)"></span>Model and token efficiency</span><b id="rK">—</b></div>
+        <div class="rr"><span>Hours returned per year</span><b id="rH">—</b></div>
+        <div class="rr"><span>Equivalent FTE capacity</span><b id="rF">—</b></div>
+        <p class="note">Figures are gross, before platform investment, which would be scoped together in the pilot. Productivity capacity measures time redeployed, not booked EBITDA. Forrester’s TEI study of Glean found 93% of employees in its composite organization actively using Glean after two years.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ROADMAP -->
+<section class="s" id="roadmap" data-glean-id="sec-roadmap">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-d9cfb483"><b>08</b> · Roadmap</span>
+      <h2 data-glean-edit-id="t-d2cbcbea">A 90-day proof, then enterprise scale by Dow’s 2027 milestone.</h2>
+      <p data-glean-edit-id="t-7ab81dce">Each phase ends with a value gate that Dow defines before the phase begins.</p>
+    </div>
+    <div class="road rv">
+      <div class="ph" data-glean-id="phase-0"><span class="when" data-glean-edit-id="t-2d3db615">Dec 2026 – Jan 2027</span><h3 data-glean-edit-id="t-f8f4bb59">Charter</h3><ul><li data-glean-edit-id="t-f7ff3603">Executive sponsor and AI control tower alignment</li><li data-glean-edit-id="t-0aba7817">Pick 3 hero workflows</li><li data-glean-edit-id="t-50919452">Security review and connector scoping</li></ul><div class="gate" data-glean-edit-id="t-d6bbd033"><b>Gate:</b> metrics and baseline agreed</div></div>
+      <div class="ph" data-glean-id="phase-1"><span class="when" data-glean-edit-id="t-500bddc5">Q1 2027 · 90 days</span><h3 data-glean-edit-id="t-7a73760e">Prove</h3><ul><li data-glean-edit-id="t-837a2c34">300–500 users across People, FP&amp;A, one large site, and IT</li><li data-glean-edit-id="t-a68fa31d">Connect M365, Workday, ServiceNow, Salesforce, and the data hub</li><li data-glean-edit-id="t-c825af82">Launch the first 3 agents</li></ul><div class="gate" data-glean-edit-id="t-ad0b8e68"><b>Gate:</b> hours returned and adoption measured against the Copilot baseline</div></div>
+      <div class="ph" data-glean-id="phase-2"><span class="when" data-glean-edit-id="t-b8637717">Q2 – Q3 2027</span><h3 data-glean-edit-id="t-a3da8a47">Scale</h3><ul><li data-glean-edit-id="t-7789e271">Expand to segments, supply chain, and sourcing</li><li data-glean-edit-id="t-bf160d2b">Bring in SAP and Palantir outputs</li><li data-glean-edit-id="t-4716c6ac">Right-size Copilot seats</li></ul><div class="gate" data-glean-edit-id="t-aa4768b5"><b>Gate:</b> license savings and agent outcomes realized</div></div>
+      <div class="ph" data-glean-id="phase-3"><span class="when" data-glean-edit-id="t-24da570c">Q4 2027</span><h3 data-glean-edit-id="t-8dfdff77">Enterprise</h3><ul><li data-glean-edit-id="t-2fe501d9">All knowledge workers, IPARCs, and M&amp;A</li><li data-glean-edit-id="t-a0f3f4d0">An agent library owned by Dow teams</li><li data-glean-edit-id="t-af05abb5">Reporting into the Transform to Outperform scorecard</li></ul><div class="gate" data-glean-edit-id="t-78f59b45"><b>Gate:</b> contribution to the ~$2B uplift documented</div></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- TRUST -->
+<section class="s" id="trust" data-glean-id="sec-trust">
+  <div class="wrap">
+    <div class="s-head rv">
+      <span class="kicker" data-glean-edit-id="t-99090ad7"><b>09</b> · Governance &amp; trust</span>
+      <h2 data-glean-edit-id="t-8822c846">Designed to sit at the governed core of Dow’s AI control tower.</h2>
+    </div>
+    <div class="trust rv">
+      <div class="tr" data-glean-id="trust-perm"><div class="ic" data-glean-edit-id="t-172512cf">◎</div><h3 data-glean-edit-id="t-61fce779">Permissions mirrored</h3><p data-glean-edit-id="t-79b19170">People see only what they can already open in the source system. Nothing is widened for AI.</p></div>
+      <div class="tr" data-glean-id="trust-tenant"><div class="ic" data-glean-edit-id="t-d96895d3">▣</div><h3 data-glean-edit-id="t-22df03d5">Dedicated tenant</h3><p data-glean-edit-id="t-b8b86c1b">Dow data stays isolated, with Dow choosing the models and the boundary.</p></div>
+      <div class="tr" data-glean-id="trust-audit"><div class="ic" data-glean-edit-id="t-c570a68b">≡</div><h3 data-glean-edit-id="t-82e8039d">End-to-end audit</h3><p data-glean-edit-id="t-f3d9e6b4">Logs cover queries, agents, actions, and admin activity across every tool.</p></div>
+      <div class="tr" data-glean-id="trust-human"><div class="ic" data-glean-edit-id="t-54615507">✓</div><h3 data-glean-edit-id="t-11d8de5d">People approve actions</h3><p data-glean-edit-id="t-e5ec365f">Agents draft and route work. A Dow owner approves anything that writes to a system or goes outside Dow.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta" id="next" data-glean-id="sec-next">
+  <div class="wrap cta-grid">
+    <div class="rv">
+      <span class="kicker" data-glean-edit-id="t-f196bcc2"><b>10</b> · Next steps</span>
+      <h2 style="margin-bottom:24px" data-glean-edit-id="t-3be44946">Let’s choose the first three workflows together.</h2>
+      <ol class="nsteps">
+        <li data-glean-edit-id="t-7c31d1d9">60-minute working session to pick the hero workflows and an executive sponsor</li>
+        <li data-glean-edit-id="t-195679bb">“Day in the life” demo for People, a large site, and FP&amp;A</li>
+        <li data-glean-edit-id="t-a33bae92">Security and architecture review with the AI control tower team</li>
+        <li data-glean-edit-id="t-f83ffef9">90-day pilot plan with agreed value gates</li>
+      </ol>
+    </div>
+    <div class="contact rv" data-glean-id="contact">
+      <span class="kicker" data-glean-edit-id="t-9ef76f24">Your Glean contact</span>
+      <h3 data-glean-edit-id="t-da9fb7ef">Kelli McIvor</h3>
+      <p data-glean-edit-id="t-4edf2836">Strategic Account Executive, Glean</p>
+      <a class="btn primary" href="mailto:kelli.mcivor@glean.com?subject=Dow%20%C3%97%20Glean%20%E2%80%94%20next%20steps">kelli.mcivor@glean.com</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer data-glean-id="footer">
+  <div class="wrap">
+    <strong style="color:var(--artifact-muted)" data-glean-edit-id="t-0d3ae5db">Public sources</strong>
+    <ol>
+      <li data-glean-edit-id="t-52746cfb"><a href="https://investors.dow.com/en/news/news-details/2026/Dow-reports-third-quarter-2026-results/default.aspx" target="_blank" rel="noopener">Dow reports third quarter 2026 results</a> · <a href="https://s23.q4cdn.com/981382065/files/content_files/Dow-Inc-_3Q26_Earnings-Call_Final.pdf" target="_blank" rel="noopener">Q3 2026 earnings call</a></li>
+      <li data-glean-edit-id="t-1481a296"><a href="https://investors.dow.com/en/news/news-details/2026/Dow-reports-second-quarter-2026-results/default.aspx" target="_blank" rel="noopener">Dow reports second quarter 2026 results</a> · <a href="https://s23.q4cdn.com/981382065/files/doc_financials/2026/q2/Dow-2Q26-Earnings-Presentation.pdf" target="_blank" rel="noopener">2Q26 earnings presentation</a></li>
+      <li data-glean-edit-id="t-3766df32"><a href="https://s23.q4cdn.com/981382065/files/content_files/Morgan-Stanley-Laguna-Conference-Transcript_Final.pdf" target="_blank" rel="noopener">Morgan Stanley Laguna Conference transcript</a> · <a href="https://www.sec.gov/Archives/edgar/data/1751788/000175178826000160/dow-20260930.htm" target="_blank" rel="noopener">Form 10-Q, Q3 2026</a></li>
+      <li data-glean-edit-id="t-ca1f741e"><a href="https://www.microsoft.com/en/customers/story/19829-dow-microsoft-365-copilot" target="_blank" rel="noopener">Microsoft customer story: Dow and Microsoft 365 Copilot</a></li>
+      <li data-glean-edit-id="t-f03db75f"><a href="https://www.glean.com/blog/cowork-mcp-eval" target="_blank" rel="noopener">Glean: How the right AI context layer reduces token costs</a></li>
+    </ol>
+    Value figures are illustrative and based on adjustable assumptions; they are not a commitment. Scenario names, sites, and data are examples. Dow® is a trademark of The Dow Chemical Company. © 2026 Glean Technologies, Inc.
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ----- Hero network canvas: Dow systems joining one intelligence layer ----- */
+  var cv = $('net'), ctx = cv.getContext('2d'), W=0, H=0, DPR = Math.min(window.devicePixelRatio||1, 2);
+  var labels = ['SAP','Salesforce','Palantir','Workday','ServiceNow','Microsoft 365','Databricks','Plant systems','R&D','Contracts','Teams','Freight'];
+  var nodes=[], dust=[], pulses=[], core={x:0,y:0};
+  function layout(){
+    W = cv.clientWidth; H = cv.clientHeight; cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+    var wide = W > 900;
+    core.x = wide ? W*0.76 : W*0.5; core.y = wide ? H*0.5 : H*0.82;
+    var R = wide ? Math.min(H*0.36, W*0.2) : Math.min(W*0.42, 190);
+    nodes = labels.map(function(l,i){
+      var a = (i/labels.length)*Math.PI*2 - Math.PI/2, rr = R*(0.82 + (i%3)*0.12);
+      return {l:l, a:a, r:rr, x:0, y:0, ph:Math.random()*6.28};
+    });
+    dust = []; for(var i=0;i<70;i++){ dust.push({x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.3+.3, v:Math.random()*.15+.03}); }
+  }
+  function spawn(){ var n = nodes[Math.floor(Math.random()*nodes.length)]; pulses.push({n:n, t:0, sp:0.008+Math.random()*0.01, lime:Math.random()<.35}); }
+  var tick=0;
+  function draw(){
+    tick++;
+    ctx.clearRect(0,0,W,H);
+    dust.forEach(function(d){ d.y -= d.v; if(d.y<0){ d.y=H; d.x=Math.random()*W; } ctx.fillStyle='rgba(151,166,179,.25)'; ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,6.28); ctx.fill(); });
+    var rot = reduce ? 0 : tick*0.0006;
+    nodes.forEach(function(n){ n.x = core.x + Math.cos(n.a+rot)*n.r; n.y = core.y + Math.sin(n.a+rot)*n.r*0.78; });
+    nodes.forEach(function(n){
+      var g = ctx.createLinearGradient(n.x,n.y,core.x,core.y); g.addColorStop(0,'rgba(65,83,100,.55)'); g.addColorStop(1,'rgba(232,0,51,.35)');
+      ctx.strokeStyle=g; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(n.x,n.y); ctx.lineTo(core.x,core.y); ctx.stroke();
+    });
+    if(!reduce && tick%14===0) spawn();
+    pulses = pulses.filter(function(p){ p.t += p.sp; return p.t<1; });
+    pulses.forEach(function(p){
+      var x = p.n.x + (core.x-p.n.x)*p.t, y = p.n.y + (core.y-p.n.y)*p.t;
+      ctx.shadowBlur=12; ctx.shadowColor = p.lime ? '#7FFF00' : '#FF2D55';
+      ctx.fillStyle = p.lime ? '#7FFF00' : '#FF2D55'; ctx.beginPath(); ctx.arc(x,y,2.2,0,6.28); ctx.fill(); ctx.shadowBlur=0;
+    });
+    nodes.forEach(function(n){
+      var pul = reduce ? 1 : (Math.sin(tick*0.03+n.ph)+1)/2;
+      ctx.fillStyle='#16212B'; ctx.strokeStyle='rgba(127,255,0,'+(0.35+pul*0.4)+')'; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.arc(n.x,n.y,5,0,6.28); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='rgba(238,242,245,.78)'; ctx.font='12px Arial, sans-serif';
+      ctx.textAlign = n.x < core.x ? 'right' : 'left';
+      ctx.fillText(n.l, n.x + (n.x < core.x ? -11 : 11), n.y+4);
+    });
+    var cr = 34 + (reduce?0:Math.sin(tick*0.04)*3);
+    var rg = ctx.createRadialGradient(core.x,core.y,0,core.x,core.y,cr*3.2); rg.addColorStop(0,'rgba(232,0,51,.55)'); rg.addColorStop(1,'rgba(232,0,51,0)');
+    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(core.x,core.y,cr*3.2,0,6.28); ctx.fill();
+    ctx.fillStyle='#E80033'; ctx.beginPath(); ctx.arc(core.x,core.y,cr,0,6.28); ctx.fill();
+    ctx.strokeStyle='rgba(127,255,0,.6)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(core.x,core.y,cr+8,0,6.28); ctx.stroke();
+    ctx.fillStyle='#FFFFFF'; ctx.font='bold 13px Arial, sans-serif'; ctx.textAlign='center'; ctx.fillText('Glean',core.x,core.y+1); ctx.font='10px Arial, sans-serif'; ctx.fillText('intelligence layer',core.x,core.y+15);
+    if(!reduce) requestAnimationFrame(draw);
+  }
+  layout(); draw();
+  window.addEventListener('resize', function(){ layout(); if(reduce) draw(); });
+
+  /* ----- Nav + progress ----- */
+  var nav = $('nav'), prog = $('progress');
+  function onScroll(){ var y = window.scrollY; nav.classList.toggle('solid', y>40); var h = document.documentElement.scrollHeight - innerHeight; prog.style.width = (h>0? y/h*100:0)+'%'; }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+  var links = document.querySelectorAll('.nav nav a');
+
+  /* ----- Reveal + count-up ----- */
+  function countUp(el){
+    if(el.dataset.done) return; el.dataset.done=1;
+    var to = parseFloat(el.dataset.to), dec = +(el.dataset.dec||0), pre = el.dataset.pre||'', suf = el.dataset.suf||'', sep = el.dataset.sep;
+    var fmt = function(v){ var s = v.toFixed(dec); if(sep) s = Math.round(v).toLocaleString('en-US'); return pre+s+suf; };
+    if(reduce){ el.textContent = fmt(to); return; }
+    var t0 = null; function step(ts){ if(!t0) t0=ts; var p = Math.min((ts-t0)/1200,1), e = 1-Math.pow(1-p,3); el.textContent = fmt(to*e); if(p<1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); e.target.querySelectorAll('.count').forEach(countUp); io.unobserve(e.target); } }); }, {threshold:.12});
+    document.querySelectorAll('.rv').forEach(function(el){ io.observe(el); });
+    var so = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ var id='#'+e.target.id; links.forEach(function(a){ a.classList.toggle('on', a.getAttribute('href')===id); }); } }); }, {rootMargin:'-45% 0px -50% 0px'});
+    document.querySelectorAll('section.s[id]').forEach(function(s){ so.observe(s); });
+  } else { document.querySelectorAll('.rv').forEach(function(el){ el.classList.add('in'); }); }
+
+  /* ----- Simulator ----- */
+  var SC = {
+    s1:{q:'I just inherited the Terneuzen contractor program. What’s in flight?', src:['workday','snow','sap','m365'],
+        steps:['Found the program owner, team, and stakeholders in Workday','Read 7 open requests and 2 escalations in ServiceNow','Matched 4 contractor POs and renewal dates in SAP','Summarized the handover notes and last 3 steering decks in SharePoint'],
+        h:'Your 30-day handover',
+        a:['3 contractor agreements renew in January. One has a 4% escalator that needs review<sup>[3]</sup>','2 open safety-training escalations are due this week<sup>[2]</sup>','The steering group meets monthly. The last decision deferred the badge-system change<sup>[4]</sup>','People to meet: site HR partner, procurement lead, and the outgoing program manager<sup>[1]</sup>']},
+    s2:{q:'Which AI use cases are ready to scale, and who is using them?', src:['glean','workday','snow','m365'],
+        steps:['Pulled agent and skill usage from Glean Insights','Joined usage to teams and sites in Workday','Checked deflected tickets and CSAT in ServiceNow','Read pilot readouts and owner notes in SharePoint'],
+        h:'Scale-ready use cases',
+        a:['Role transition agent: weekly use across 4 sites, with ramp-up time cut in half<sup>[1][2]</sup>','IT resolver agent: deflecting more than a third of password and access tickets<sup>[3]</sup>','Site playbook Q&amp;A: strong use at 2 Gulf Coast sites, with the owner ready to expand<sup>[4]</sup>','Not ready: the variance narrative agent still needs a finance data owner<sup>[4]</sup>']},
+    s3:{q:'What does the Unit 4 turnaround slip affect?', src:['sap','palantir','m365','snow'],
+        steps:['Read the turnaround schedule and work orders in SAP PM','Pulled the latest planning output from Palantir','Matched customer and tenant agreements in SharePoint','Checked open utility tickets in ServiceNow'],
+        h:'Impact of a 5-day slip',
+        a:['14 outbound orders shift. 3 customers have contractual notice windows<sup>[2][3]</sup>','2 IPARC tenants are owed steam outage notice within 72 hours<sup>[3]</sup>','A maintenance crew overlap is flagged for the following week<sup>[1]</sup>','Draft notices are ready for owner approval. Nothing is sent automatically<sup>[4]</sup>']},
+    s4:{q:'Prep me for the data center customer QBR.', src:['sfdc','sap','dbx','m365'],
+        steps:['Pulled open opportunities and cases from Salesforce','Read orders and on-time delivery from SAP','Queried the margin dashboard in Databricks','Summarized the last 90 days of email and Teams threads'],
+        h:'QBR brief, ready to edit',
+        a:['Pipeline: 2 coolant opportunities in qualification, 1 at proposal<sup>[1]</sup>','Delivery: on-time performance recovered after the Q3 turnaround<sup>[2]</sup>','Margin: above segment average, with price review due in Q1<sup>[3]</sup>','Watch-out: the customer raised a lead-time concern in an October email<sup>[4]</sup>']}
+  };
+  var pbtns = document.querySelectorAll('.pbtn'), srcEls = document.querySelectorAll('.src'), runId = 0;
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, reduce?0:ms); }); }
+  function run(k){
+    var s = SC[k], id = ++runId;
+    pbtns.forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.s===k?'true':'false'); });
+    srcEls.forEach(function(e){ e.classList.remove('on'); });
+    $('steps').innerHTML=''; var ans=$('ans'); ans.classList.remove('show'); ans.innerHTML='';
+    var qt=$('qtext'); qt.textContent=''; $('caret').style.display='inline-block';
+    (async function(){
+      if(reduce){ qt.textContent=s.q; } else { for(var i=0;i<=s.q.length;i++){ if(id!==runId) return; qt.textContent=s.q.slice(0,i); await sleep(18); } }
+      $('caret').style.display='none';
+      for(var j=0;j<s.src.length;j++){
+        if(id!==runId) return;
+        await sleep(380);
+        srcEls.forEach(function(e){ if(e.dataset.k===s.src[j]) e.classList.add('on'); });
+        var d=document.createElement('div'); d.textContent=s.steps[j]; $('steps').appendChild(d);
+        requestAnimationFrame(function(){ d.classList.add('show'); });
+      }
+      await sleep(420); if(id!==runId) return;
+      ans.innerHTML='<h4><i></i>'+s.h+'</h4><ul>'+s.a.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul><div class="perm">'+s.src.length+' sources · cited · filtered to what this user is allowed to see</div>';
+      requestAnimationFrame(function(){ ans.classList.add('show'); });
+    })();
+  }
+  pbtns.forEach(function(b){ b.addEventListener('click', function(){ run(b.dataset.s); }); });
+  var simStarted=false;
+  if('IntersectionObserver' in window){
+    var simIO = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting && !simStarted){ simStarted=true; run('s1'); simIO.disconnect(); } }); }, {threshold:.35});
+    simIO.observe(document.querySelector('.console'));
+  } else { run('s1'); }
+
+  /* ----- Systems detail ----- */
+  var SYS = {
+    sap:{t:'SAP', b:'bridge', bl:'Via data hub or connector', h:'Glean reaches SAP finance, order, and plant-maintenance data through Dow’s data hub (Databricks) or a Glean custom connector, with the path confirmed in scoping. SAP stays the system of record, and nothing is migrated.', g:'Unlocks FP&A variance narratives, work-order history for site playbooks, and order context for supply chain and customer questions.'},
+    sfdc:{t:'Salesforce', b:'native', bl:'Native connector', h:'Glean indexes Accounts, Contacts, Opportunities, Cases, Tasks, Campaigns, Knowledge, and the other objects Dow selects. It also fetches fresh, permission-aware records when someone asks.', g:'Unlocks account briefs that combine CRM history with technical service notes, contracts, and email, supporting the commercial pipeline discipline Dow described in Q3.'},
+    palantir:{t:'Palantir Foundry / AIP', b:'custom', bl:'Indexing API + API / MCP', h:'Palantir keeps doing what it does best: deep operational models. Glean indexes Foundry outputs such as reports, dashboards, and object summaries through its Indexing API, with source permissions. Foundry and AIP agents can call Glean’s API or MCP server for enterprise context. The ontology is not remodeled.', g:'Unlocks Foundry insights for every employee, and gives Palantir apps the documents, email, and expertise the ontology doesn’t hold.'},
+    dbx:{t:'Databricks / Dow data hub', b:'native', bl:'Native connector', h:'Glean indexes Databricks AI/BI dashboards and Genie spaces, enforcing Databricks permissions. Natural-language data questions are routed to the right Genie space.', g:'Unlocks one place to ask governed data questions alongside the documents that explain the numbers.'},
+    workday:{t:'Workday', b:'native', bl:'Native connector', h:'Glean indexes people data, including org chart, roles, and reporting lines, plus Workday help articles. This powers an Enterprise Graph that knows who owns what across Dow.', g:'Unlocks expert finding, role-transition handovers, and HR policy answers for every employee.'},
+    snow:{t:'ServiceNow', b:'native', bl:'Native connector', h:'Glean indexes Knowledge Articles, Service Catalog items, ITSM incidents, cases, and SPM projects, with role-based permission controls.', g:'Unlocks service desk and HR case deflection, and gives the control tower one context source alongside Now Assist.'},
+    m365:{t:'Microsoft 365', b:'native', bl:'Native connectors', h:'Glean connects SharePoint, OneDrive, Outlook, Teams, and Calendar, mirroring Microsoft permissions. Glean also runs inside Teams, and its MCP server serves the same context to Copilot.', g:'Unlocks the documents, meetings, and conversations where much of Dow’s know-how lives, joined to every other system.'},
+    ops:{t:'Plant & reliability systems', b:'custom', bl:'Indexing API / MCP', h:'Glean indexes outputs from MES, historians, and reliability AI, such as alerts, reports, and recommendations, through the Indexing API, or calls these systems live through MCP tools. Real-time control stays in the plant.', g:'Unlocks reliability insights alongside procedures, past work orders, and the engineers who solved the problem last time.'}
+  };
+  var sysBtns = document.querySelectorAll('.sys');
+  sysBtns.forEach(function(b){ b.addEventListener('click', function(){
+    var s = SYS[b.dataset.sys]; sysBtns.forEach(function(x){ x.classList.toggle('sel', x===b); });
+    $('dT').textContent=s.t; var bd=$('dB'); bd.textContent=s.bl; bd.className='badge '+s.b; $('dH').textContent=s.h; $('dG').textContent=s.g;
+  }); });
+
+  /* ----- Quarter toggle ----- */
+  var qBtns = document.querySelectorAll('[data-q]');
+  function showQ(q){ qBtns.forEach(function(b){ b.setAttribute('aria-selected', b.dataset.q===q?'true':'false'); }); $('pq3').hidden = q!=='q3'; $('pq2').hidden = q!=='q2'; }
+  qBtns.forEach(function(b){ b.addEventListener('click', function(){ showQ(b.dataset.q); }); });
+
+  /* ----- Explorer ----- */
+  var xBtns = document.querySelectorAll('.xtab');
+  function showX(pid){ xBtns.forEach(function(b){ var on=b.getAttribute('aria-controls')===pid; b.setAttribute('aria-selected',on?'true':'false'); b.tabIndex=on?0:-1; $(b.getAttribute('aria-controls')).hidden=!on; }); }
+  xBtns.forEach(function(b,i){
+    b.addEventListener('click', function(){ showX(b.getAttribute('aria-controls')); });
+    b.addEventListener('keydown', function(e){
+      if(e.key==='ArrowRight'){ e.preventDefault(); var n=xBtns[(i+1)%xBtns.length]; n.focus(); n.click(); }
+      if(e.key==='ArrowLeft'){ e.preventDefault(); var p=xBtns[(i-1+xBtns.length)%xBtns.length]; p.focus(); p.click(); }
+    });
+  });
+
+  /* ----- Calculator ----- */
+  var mode='A';
+  var f$ = function(v){ if(v>=1e9) return '$'+(v/1e9).toFixed(2)+'B'; if(v>=1e6) return '$'+(v/1e6).toFixed(1)+'M'; if(v>=1e3) return '$'+Math.round(v/1e3)+'K'; return '$'+Math.round(v); };
+  var fN = function(v){ return Math.round(v).toLocaleString('en-US'); };
+  function calc(){
+    var u=+$('iU').value, a=+$('iA').value/100, h=+$('iH').value, r=+$('iR').value, s=+$('iS').value, c=+$('iC').value, x=+$('iX').value/100, t=+$('iT').value;
+    $('oU').textContent=fN(u); $('oA').textContent=Math.round(a*100)+'%'; $('oH').textContent=h.toFixed(1)+' h'; $('oR').textContent='$'+r;
+    $('oS').textContent=fN(s); $('oC').textContent='$'+c; $('oX').textContent= mode==='B' ? '0% (coexist)' : Math.round(x*100)+'%'; $('oT').textContent=f$(t);
+    $('iX').disabled = mode==='B';
+    var hrs=u*a*h*46, cap=hrs*r, lic= mode==='B'?0:s*x*c*12, tok=t*(0.30/1.30), tot=cap+lic+tok;
+    $('rT').textContent=f$(tot); $('rS').textContent= mode==='B' ? 'Coexist: Glean context behind Copilot' : 'Consolidate: Glean as the primary AI platform';
+    $('rC').textContent=f$(cap); $('rL').textContent=f$(lic); $('rK').textContent=f$(tok); $('rH').textContent=fN(hrs); $('rF').textContent=fN(hrs/1880);
+    var T=tot||1; $('b1').style.width=(cap/T*100)+'%'; $('b2').style.width=(lic/T*100)+'%'; $('b3').style.width=(tok/T*100)+'%';
+  }
+  ['iU','iA','iH','iR','iS','iC','iX','iT'].forEach(function(id){ $(id).addEventListener('input', calc); });
+  $('mA').addEventListener('click', function(){ mode='A'; $('mA').setAttribute('aria-selected','true'); $('mB').setAttribute('aria-selected','false'); calc(); });
+  $('mB').addEventListener('click', function(){ mode='B'; $('mB').setAttribute('aria-selected','true'); $('mA').setAttribute('aria-selected','false'); calc(); });
+  calc();
+
+  /* ----- Reveal hidden comment targets ----- */
+  window.gleanArtifact = window.gleanArtifact || {};
+  window.gleanArtifact.revealElement = function(id){
+    id = id || '';
+    if(id==='panel-q2' || id.indexOf('q2-')===0) showQ('q2');
+    else if(id==='panel-q3' || id.indexOf('q3-')===0) showQ('q3');
+    else if(id.indexOf('x-')===0 && $(id)) showX(id);
+    var el = document.querySelector('[data-glean-id="'+id+'"]');
+    if(el){ var r = el.closest('.rv') || (el.classList.contains('rv')?el:null); if(r) r.classList.add('in'); el.querySelectorAll('.rv').forEach(function(x){ x.classList.add('in'); }); }
+    return new Promise(function(res){ requestAnimationFrame(function(){ requestAnimationFrame(res); }); });
+  };
+})();
+</script>
+</body>
+</html>
