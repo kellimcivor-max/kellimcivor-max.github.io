@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Look up live Salesforce records, keep your pipeline current, and capture customer interactions without switching apps.">
+<meta property="og:title" content="Salesforce Tools in Glean">
+<meta property="og:description" content="26 Salesforce tools across Glean Chat, Agents, and the MCP Server. Interactive explorer and workflow simulator.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23343ced%22/%3E%3C/svg%3E">
+<meta name="glean-artifact-type" content="visual_content">
+<meta name="glean-artifact-type" content="web_design">
+<title>Salesforce Tools in Glean</title>
+<style>
+:root{
+  --artifact-background:#ffffff;
+  --artifact-background-light:#f3f4fb;
+  --artifact-background-mid:#e9ebf6;
+  --artifact-border-light:#e3e5ef;
+  --artifact-border-dark:#c9cde0;
+  --artifact-primary-brand:#343ced;
+  --artifact-primary-hover:#252bc4;
+  --artifact-on-brand:#ffffff;
+  --artifact-selected:#ebecfd;
+  --artifact-text-primary:#10122a;
+  --artifact-text-secondary:#5b5f78;
+  --artifact-highlight:#d8fd49;
+  --artifact-on-highlight:#10122a;
+  --artifact-sf:#0b5cab;
+  --artifact-sf-soft:#e6f0fb;
+  --artifact-read:#0b7a5a;
+  --artifact-read-soft:#e3f5ee;
+  --artifact-write:#343ced;
+  --artifact-write-soft:#ebecfd;
+  --artifact-flash:#f4ffd0;
+  --artifact-shadow:0 1px 2px rgba(16,18,42,.06),0 8px 24px rgba(16,18,42,.06);
+}
+html[data-theme='dark']{
+  --artifact-background:#0b0c17;
+  --artifact-background-light:#13152a;
+  --artifact-background-mid:#1b1e38;
+  --artifact-border-light:#24274a;
+  --artifact-border-dark:#363a66;
+  --artifact-primary-brand:#7f86ff;
+  --artifact-primary-hover:#a0a6ff;
+  --artifact-on-brand:#0b0c17;
+  --artifact-selected:#1d2150;
+  --artifact-text-primary:#eef0ff;
+  --artifact-text-secondary:#a1a5c4;
+  --artifact-highlight:#d8fd49;
+  --artifact-on-highlight:#10122a;
+  --artifact-sf:#5fb2ff;
+  --artifact-sf-soft:#0f2540;
+  --artifact-read:#4fd6a6;
+  --artifact-read-soft:#0d2b22;
+  --artifact-write:#9aa0ff;
+  --artifact-write-soft:#1d2150;
+  --artifact-flash:#2b3310;
+  --artifact-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--artifact-background);color:var(--artifact-text-primary);font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+.mono,.eyebrow,code{font-family:"SF Mono","IBM Plex Mono","Cascadia Code",Consolas,monospace}
+.eyebrow{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-text-secondary);margin:0 0 14px}
+h1,h2,h3{margin:0;letter-spacing:-.025em;line-height:1.05;color:var(--artifact-text-primary)}
+h1{font-size:clamp(2.6rem,6.4vw,4.9rem);font-weight:300}
+h1 em{font-style:normal;font-weight:600;color:var(--artifact-primary-brand)}
+h2{font-size:clamp(1.9rem,3.8vw,2.9rem);font-weight:300}
+h3{font-size:1.2rem;font-weight:600;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+section{padding:96px 0;border-top:1px solid var(--artifact-border-light)}
+.section-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:40px;align-items:end;margin-bottom:44px}
+.section-head .lede{color:var(--artifact-text-secondary);font-size:17px;max-width:460px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--artifact-primary-brand);outline-offset:2px}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:50;background:var(--artifact-background);border-bottom:1px solid var(--artifact-border-light)}
+.nav .wrap{display:flex;align-items:center;gap:24px;height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--artifact-text-primary);white-space:nowrap}
+.brand-mark{width:22px;height:22px;border-radius:6px;background:var(--artifact-primary-brand);color:var(--artifact-on-brand);display:grid;place-items:center;font-size:13px;font-weight:700}
+.brand span.x{color:var(--artifact-text-secondary);font-weight:400}
+.nav-links{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+.nav-links a{color:var(--artifact-text-secondary);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px;white-space:nowrap;transition:color .2s,background .2s}
+.nav-links a:hover{color:var(--artifact-text-primary)}
+.nav-links a.active{background:var(--artifact-selected);color:var(--artifact-primary-brand)}
+
+/* HERO */
+.hero{padding:88px 0 96px;border-top:none}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center}
+.hero .sub{font-size:19px;color:var(--artifact-text-secondary);max-width:520px;margin-top:26px}
+.stats{display:flex;gap:40px;margin-top:44px;flex-wrap:wrap}
+.stat .n{font-size:44px;font-weight:300;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:var(--artifact-text-primary)}
+.stat .l{font-size:13px;color:var(--artifact-text-secondary);margin-top:8px}
+.hero-ctas{display:flex;gap:12px;margin-top:40px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;border:1px solid var(--artifact-border-dark);background:var(--artifact-background);color:var(--artifact-text-primary);text-decoration:none;font-size:15px;font-weight:500;transition:background .2s,border-color .2s,color .2s}
+.btn:hover{border-color:var(--artifact-text-primary)}
+.btn.primary{background:var(--artifact-primary-brand);border-color:var(--artifact-primary-brand);color:var(--artifact-on-brand)}
+.btn.primary:hover{background:var(--artifact-primary-hover);border-color:var(--artifact-primary-hover)}
+
+/* Command demo */
+.demo{border:1px solid var(--artifact-border-light);border-radius:16px;background:var(--artifact-background);box-shadow:var(--artifact-shadow);overflow:hidden;color:var(--artifact-text-primary)}
+.demo-top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--artifact-border-light);font-size:12px;color:var(--artifact-text-secondary)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--artifact-border-dark)}
+.demo-top .live{margin-left:auto;display:flex;align-items:center;gap:6px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--artifact-read);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.demo-body{padding:22px;min-height:356px;display:flex;flex-direction:column;gap:18px}
+.prompt-box{border:1px solid var(--artifact-border-dark);border-radius:12px;padding:14px 16px;font-size:16px;min-height:80px;display:flex;gap:12px;align-items:flex-start;background:var(--artifact-background);color:var(--artifact-text-primary)}
+.prompt-box .g{flex:none;width:26px;height:26px;border-radius:8px;background:var(--artifact-primary-brand);color:var(--artifact-on-brand);display:grid;place-items:center;font-weight:700;font-size:14px}
+.caret{display:inline-block;width:2px;height:1.1em;background:var(--artifact-primary-brand);vertical-align:-2px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.picked-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-text-secondary)}
+.picked{display:flex;flex-direction:column;gap:8px;min-height:120px}
+.pick{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--artifact-background-light);color:var(--artifact-text-primary);font-size:14px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.pick.in{opacity:1;transform:none}
+.pick .res{margin-left:auto;color:var(--artifact-text-secondary);font-size:13px;text-align:right}
+.badge{font-family:"SF Mono",Consolas,monospace;font-size:10px;letter-spacing:.08em;font-weight:600;padding:3px 7px;border-radius:5px;flex:none}
+.badge.read{background:var(--artifact-read-soft);color:var(--artifact-read)}
+.badge.write{background:var(--artifact-write-soft);color:var(--artifact-write)}
+.demo-foot{margin-top:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--artifact-text-secondary);border-top:1px dashed var(--artifact-border-light);padding-top:14px}
+.sf-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--artifact-sf-soft);color:var(--artifact-sf);font-weight:600;font-size:12px}
+.demo-dots{display:flex;gap:6px;margin-left:auto}
+.demo-dots button{width:22px;height:4px;border-radius:2px;border:none;background:var(--artifact-border-dark);padding:0}
+.demo-dots button.on{background:var(--artifact-primary-brand)}
+
+/* SURFACES */
+.surface-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stab{text-align:left;padding:20px;border-radius:12px;border:1px solid var(--artifact-border-light);background:var(--artifact-background);color:var(--artifact-text-primary);transition:border-color .2s,background .2s}
+.stab:hover{border-color:var(--artifact-border-dark)}
+.stab[aria-selected="true"]{border-color:var(--artifact-primary-brand);background:var(--artifact-selected);color:var(--artifact-text-primary)}
+.stab .k{font-family:"SF Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;color:var(--artifact-text-secondary);text-transform:uppercase}
+.stab .t{font-size:20px;font-weight:600;margin:6px 0 6px;letter-spacing:-.01em}
+.stab .d{font-size:14px;color:var(--artifact-text-secondary)}
+.spanel{border:1px solid var(--artifact-border-light);border-radius:14px;padding:28px;background:var(--artifact-background-light);color:var(--artifact-text-primary)}
+.spanel[hidden]{display:none}
+.spanel-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px;align-items:center}
+.spanel h3{font-size:24px;font-weight:400;letter-spacing:-.02em;margin-bottom:12px}
+.spanel .copy p{color:var(--artifact-text-secondary);font-size:15px}
+.mock{border-radius:12px;background:var(--artifact-background);color:var(--artifact-text-primary);border:1px solid var(--artifact-border-light);padding:18px;font-size:14px}
+.bubble{padding:10px 14px;border-radius:12px;max-width:88%;margin-bottom:10px}
+.bubble.me{margin-left:auto;background:var(--artifact-primary-brand);color:var(--artifact-on-brand);border-bottom-right-radius:4px}
+.bubble.ai{background:var(--artifact-background-light);color:var(--artifact-text-primary);border-bottom-left-radius:4px}
+.bubble.ai .tl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:6px;background:var(--artifact-background);color:var(--artifact-text-primary);border:1px solid var(--artifact-border-light)}
+.flow{display:flex;flex-direction:column;gap:0}
+.fstep{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--artifact-border-light)}
+.fstep:last-child{border-bottom:none}
+.fnum{width:26px;height:26px;border-radius:50%;border:1px solid var(--artifact-border-dark);display:grid;place-items:center;font-size:12px;color:var(--artifact-text-secondary)}
+.fstep.sf .fnum{border-color:var(--artifact-sf);color:var(--artifact-sf)}
+.code{font-family:"SF Mono",Consolas,monospace;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;color:var(--artifact-text-primary)}
+.code .c{color:var(--artifact-text-secondary)}
+.code .k{color:var(--artifact-primary-brand)}
+.code .s{color:var(--artifact-read)}
+.admin-note{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px;color:var(--artifact-text-secondary)}
+.admin-note b{color:var(--artifact-text-primary);font-weight:600}
+
+/* EXPLORER */
+.compbar{display:flex;height:54px;border-radius:12px;overflow:hidden;gap:3px;margin-bottom:12px}
+.seg{border:none;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 14px;color:var(--artifact-text-primary);background:var(--artifact-background-mid);text-align:left;transition:filter .2s,opacity .2s;min-width:0}
+.seg .sn{font-size:18px;font-weight:600;line-height:1}
+.seg .sl{font-size:12px;color:var(--artifact-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:3px}
+.seg[aria-pressed="true"]{background:var(--artifact-primary-brand);color:var(--artifact-on-brand)}
+.seg[aria-pressed="true"] .sl{color:var(--artifact-on-brand);opacity:.85}
+.compnote{font-size:13px;color:var(--artifact-text-secondary);margin-bottom:28px}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:10px;border:1px solid var(--artifact-border-dark);border-radius:999px;padding:10px 16px;background:var(--artifact-background);color:var(--artifact-text-primary)}
+.search input{border:none;outline:none;background:transparent;color:var(--artifact-text-primary);font:inherit;font-size:15px;width:100%}
+.search svg{flex:none;stroke:var(--artifact-text-secondary)}
+.seg-toggle{display:flex;border:1px solid var(--artifact-border-dark);border-radius:999px;padding:3px}
+.seg-toggle button{border:none;background:transparent;color:var(--artifact-text-secondary);padding:7px 14px;border-radius:999px;font-size:14px}
+.seg-toggle button[aria-pressed="true"]{background:var(--artifact-text-primary);color:var(--artifact-background)}
+.explorer{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.group{margin-bottom:32px}
+.group[hidden]{display:none}
+.group-h{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.group-h h3{font-size:16px}
+.group-h .cnt{font-size:13px;color:var(--artifact-text-secondary)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tile{text-align:left;padding:14px 14px 16px;border-radius:10px;border:1px solid var(--artifact-border-light);background:var(--artifact-background);color:var(--artifact-text-primary);display:flex;flex-direction:column;gap:8px;transition:border-color .2s,transform .2s,background .2s}
+.tile:hover{border-color:var(--artifact-border-dark);transform:translateY(-1px)}
+.tile[aria-pressed="true"]{border-color:var(--artifact-primary-brand);background:var(--artifact-selected)}
+.tile[hidden]{display:none}
+.tile .tn{font-weight:600;font-size:15px;line-height:1.25}
+.tile .td{font-size:13px;color:var(--artifact-text-secondary);line-height:1.45}
+.tile .tm{display:flex;gap:6px;align-items:center;margin-top:auto}
+.tile .obj{font-size:12px;color:var(--artifact-text-secondary)}
+.empty{padding:40px;text-align:center;color:var(--artifact-text-secondary);border:1px dashed var(--artifact-border-dark);border-radius:12px}
+.detail{position:sticky;top:82px;border:1px solid var(--artifact-border-light);border-radius:14px;padding:24px;background:var(--artifact-background);color:var(--artifact-text-primary);box-shadow:var(--artifact-shadow)}
+.detail .dk{font-family:"SF Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-text-secondary)}
+.detail h3{font-size:24px;font-weight:500;letter-spacing:-.02em;margin:8px 0 10px}
+.detail .dd{color:var(--artifact-text-secondary);font-size:15px}
+.detail .meta{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
+.detail .meta span{font-size:12px;padding:4px 9px;border-radius:6px;background:var(--artifact-background-light);color:var(--artifact-text-primary)}
+.ask{border-radius:10px;padding:14px;background:var(--artifact-background-light);color:var(--artifact-text-primary);font-size:15px;margin-top:8px}
+.ask .q{display:flex;gap:10px}
+.ask .q:before{content:"“";font-size:28px;line-height:.8;color:var(--artifact-primary-brand);font-weight:600}
+.used{margin-top:20px}
+.used .links{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.used button{text-align:left;border:1px solid var(--artifact-border-light);background:var(--artifact-background);color:var(--artifact-text-primary);border-radius:8px;padding:9px 12px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.used button:hover{border-color:var(--artifact-primary-brand);color:var(--artifact-primary-brand)}
+.used .none{font-size:14px;color:var(--artifact-text-secondary);margin-top:6px}
+.illus{font-size:12px;color:var(--artifact-text-secondary);margin-top:18px}
+
+/* SIMULATOR */
+.scen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.scen button{text-align:left;padding:16px;border-radius:12px;border:1px solid var(--artifact-border-light);background:var(--artifact-background);color:var(--artifact-text-primary);display:flex;flex-direction:column;gap:6px;transition:border-color .2s,background .2s}
+.scen button:hover{border-color:var(--artifact-border-dark)}
+.scen button[aria-selected="true"]{border-color:var(--artifact-primary-brand);background:var(--artifact-selected)}
+.scen .st{font-weight:600;font-size:15px;line-height:1.25}
+.scen .ss{font-size:12px;color:var(--artifact-text-secondary);font-family:"SF Mono",Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.stage{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;align-items:start}
+.console{border:1px solid var(--artifact-border-light);border-radius:14px;background:var(--artifact-background);color:var(--artifact-text-primary);overflow:hidden}
+.console-h{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--artifact-border-light)}
+.console-h .lbl{font-size:13px;color:var(--artifact-text-secondary)}
+.run{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:none;background:var(--artifact-primary-brand);color:var(--artifact-on-brand);font-size:14px;font-weight:600}
+.run:hover{background:var(--artifact-primary-hover)}
+.run:disabled{opacity:.6;cursor:default}
+.progress{height:3px;background:var(--artifact-background-mid)}
+.progress i{display:block;height:100%;width:0;background:var(--artifact-primary-brand);transition:width .4s ease}
+.console-b{padding:20px}
+.uprompt{display:flex;gap:12px;padding:14px 16px;border-radius:12px;background:var(--artifact-background-light);color:var(--artifact-text-primary);font-size:15px;margin-bottom:18px}
+.uprompt .who{flex:none;font-size:11px;font-family:"SF Mono",Consolas,monospace;letter-spacing:.1em;color:var(--artifact-text-secondary);text-transform:uppercase;padding-top:3px;min-width:44px}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;padding:0 0 16px;position:relative;opacity:.35;transition:opacity .3s}
+.step:before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:1px;background:var(--artifact-border-dark)}
+.step:last-child:before{display:none}
+.step.active,.step.done{opacity:1}
+.sic{width:28px;height:28px;border-radius:50%;border:1px solid var(--artifact-border-dark);display:grid;place-items:center;background:var(--artifact-background);color:var(--artifact-text-secondary);font-size:12px;position:relative;z-index:1}
+.step.active .sic{border-color:var(--artifact-primary-brand);color:var(--artifact-primary-brand)}
+.step.active .sic:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--artifact-primary-brand);border-top-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step.done .sic{background:var(--artifact-primary-brand);border-color:var(--artifact-primary-brand);color:var(--artifact-on-brand)}
+.step .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:3px}
+.step .tname{font-weight:600;font-size:15px}
+.step .tres{font-size:14px;color:var(--artifact-text-secondary);margin-top:2px}
+.finish{margin-top:6px;padding:14px 16px;border-radius:12px;background:var(--artifact-highlight);color:var(--artifact-on-highlight);font-size:15px;font-weight:500;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.finish.in{opacity:1;transform:none}
+.record{border:1px solid var(--artifact-border-light);border-radius:14px;background:var(--artifact-background);color:var(--artifact-text-primary);overflow:hidden;position:sticky;top:82px}
+.record-h{padding:16px 18px;border-bottom:1px solid var(--artifact-border-light);background:var(--artifact-sf-soft);color:var(--artifact-text-primary)}
+.record-h .ro{font-size:11px;font-family:"SF Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-sf);font-weight:600}
+.record-h .rn{font-size:19px;font-weight:600;margin-top:4px;letter-spacing:-.01em}
+.fields{padding:6px 18px 10px}
+.field{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;padding:11px 8px;margin:0 -8px;border-bottom:1px solid var(--artifact-border-light);font-size:14px;border-radius:6px;transition:background .6s}
+.field:last-child{border-bottom:none}
+.field .fk{color:var(--artifact-text-secondary)}
+.field .fv{font-weight:500;text-align:right}
+.field .fv s{color:var(--artifact-text-secondary);font-weight:400;margin-right:6px}
+.field.flash{background:var(--artifact-flash);color:var(--artifact-text-primary)}
+.writes{padding:12px 18px;border-top:1px solid var(--artifact-border-light);font-size:13px;color:var(--artifact-text-secondary);display:flex;justify-content:space-between}
+.writes b{color:var(--artifact-text-primary);font-variant-numeric:tabular-nums}
+
+/* TRUST */
+.arch{display:grid;grid-template-columns:minmax(0,1fr) 130px minmax(0,1.2fr) 150px minmax(0,1fr);align-items:center;margin-bottom:48px}
+.node{border:1px solid var(--artifact-border-light);border-radius:14px;padding:20px;background:var(--artifact-background);color:var(--artifact-text-primary);min-height:170px;display:flex;flex-direction:column;gap:8px}
+.node .nk{font-family:"SF Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-text-secondary)}
+.node .nt{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.node .nd{font-size:13px;color:var(--artifact-text-secondary)}
+.node.glean{border-color:var(--artifact-primary-brand);background:var(--artifact-selected)}
+.node.glean .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.node.glean .chips span{font-size:12px;padding:4px 9px;border-radius:6px;background:var(--artifact-background);color:var(--artifact-text-primary);border:1px solid var(--artifact-border-light)}
+.node.sf{border-color:var(--artifact-sf);background:var(--artifact-sf-soft)}
+.node.sf .nk{color:var(--artifact-sf)}
+.node .rules{margin-top:auto;font-size:12px;padding:6px 10px;border-radius:6px;background:var(--artifact-background);color:var(--artifact-sf);font-weight:600;border:1px solid var(--artifact-border-light)}
+.conn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 6px;text-align:center}
+.conn .line{position:relative;width:100%;height:2px;background:var(--artifact-border-dark);overflow:hidden}
+.conn .line i{position:absolute;top:0;left:-30%;width:30%;height:100%;background:var(--artifact-primary-brand);animation:travel 2.2s linear infinite}
+.conn.sfc .line i{background:var(--artifact-sf)}
+@keyframes travel{to{left:100%}}
+.conn .cl{font-size:12px;font-weight:600;color:var(--artifact-text-primary);line-height:1.3}
+.conn .cs{font-size:11px;color:var(--artifact-text-secondary);line-height:1.3}
+.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--artifact-border-light)}
+.pr{padding:28px 28px 0 0}
+.pr + .pr{padding-left:28px;border-left:1px solid var(--artifact-border-light)}
+.pr .pn{font-family:"SF Mono",Consolas,monospace;font-size:12px;color:var(--artifact-primary-brand);margin-bottom:12px}
+.pr h3{font-size:19px;font-weight:500;margin-bottom:8px}
+.pr p{font-size:15px;color:var(--artifact-text-secondary)}
+.clarify{margin-top:44px;padding:22px 26px;border-radius:14px;background:var(--artifact-highlight);color:var(--artifact-on-highlight);display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.clarify .ck{font-family:"SF Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.clarify p{font-size:17px;line-height:1.5}
+
+/* DOCS */
+.docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--artifact-border-light)}
+.doc{padding:26px 26px 0 0}
+.doc + .doc{padding-left:26px;border-left:1px solid var(--artifact-border-light)}
+.doc .dk2{font-family:"SF Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-text-secondary);margin-bottom:12px}
+.doc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.doc li{font-size:16px;display:flex;gap:10px;align-items:baseline}
+.doc li:before{content:"→";color:var(--artifact-primary-brand)}
+footer{padding:40px 0 60px;color:var(--artifact-text-secondary);font-size:13px;border-top:1px solid var(--artifact-border-light)}
+
+/* Reveal */
+.rv{opacity:0;transform:translateY(14px);animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
+.rv.d1{animation-delay:.08s}.rv.d2{animation-delay:.16s}.rv.d3{animation-delay:.24s}.rv.d4{animation-delay:.32s}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}
+
+@media screen and (max-width:960px){
+  .hero-grid,.section-head,.spanel-grid,.explorer,.stage{grid-template-columns:minmax(0,1fr)}
+  .detail,.record{position:static}
+  .scen{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arch{grid-template-columns:minmax(0,1fr);gap:0}
+  .conn{padding:14px 0}
+  .conn .line{width:2px;height:36px}
+  .conn .line i{width:100%;height:30%;left:0;top:-30%;animation-name:travelv}
+  @keyframes travelv{to{top:100%}}
+  .principles,.docs{grid-template-columns:minmax(0,1fr)}
+  .pr + .pr,.doc + .doc{padding-left:0;border-left:none;border-top:1px solid var(--artifact-border-light);margin-top:24px}
+  .nav-links{display:none}
+}
+@media screen and (max-width:600px){
+  .surface-tabs,.scen{grid-template-columns:minmax(0,1fr)}
+  .wrap{padding:0 18px}
+  section{padding:64px 0}
+  .compbar .sl{display:none}
+}
+
+@media print{
+  @page{size:auto!important}
+  body{margin:0;padding:.4in .6in;background:#fff;color:#10122a;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wrap{max-width:100%!important;width:100%!important;padding:0}
+  .nav{display:none}
+  section{padding:28px 0;break-inside:auto}
+  .hero{padding:0 0 28px}
+  .detail,.record{position:static;box-shadow:none}
+  .demo,.detail{box-shadow:none}
+  .spanel[hidden]{display:block!important;margin-top:12px}
+  .group[hidden],.tile[hidden]{display:block!important}
+  .tiles{display:grid!important}
+  .tile,.node,.pr,.step,.field,.spanel{break-inside:avoid}
+  .step{opacity:1!important}
+  .finish{opacity:1!important;transform:none!important}
+  .pick{opacity:1!important;transform:none!important}
+  .rv{opacity:1!important;transform:none!important}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  button.run,.controls,.demo-dots,.hero-ctas{display:none!important}
+  .explorer,.stage{grid-template-columns:minmax(0,1fr)}
+  .arch{grid-template-columns:1fr 90px 1.2fr 110px 1fr}
+}
+@page{size:auto!important}
+</style>
+</head>
+<body>
+
+<nav class="nav interactive-only" data-glean-id="nav">
+  <div class="wrap">
+    <div class="brand"><div class="brand-mark">G</div>Glean <span class="x">×</span> Salesforce</div>
+    <div class="nav-links" id="navlinks">
+      <a href="#overview" data-sec="overview">Overview</a>
+      <a href="#surfaces" data-sec="surfaces">Where it works</a>
+      <a href="#explorer" data-sec="explorer">Tool explorer</a>
+      <a href="#simulator" data-sec="simulator">Simulator</a>
+      <a href="#trust" data-sec="trust">Security</a>
+      <a href="#docs" data-sec="docs">Docs</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="overview" data-glean-id="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow rv">Salesforce tools in Glean · December 2026</p>
+      <h1 class="rv d1" data-glean-id="hero-title">Your CRM, <em>one sentence</em> away.</h1>
+      <p class="sub rv d2" data-glean-id="hero-sub">Look up live Salesforce records, keep your pipeline current, and capture customer interactions without switching apps. Ask in Chat, or make it a step in a repeatable agent workflow.</p>
+      <div class="stats rv d3" data-glean-id="hero-stats">
+        <div class="stat" data-glean-id="stat-tools"><div class="n">26</div><div class="l">Salesforce tools</div></div>
+        <div class="stat" data-glean-id="stat-jobs"><div class="n">4</div><div class="l">jobs: find, update, log, campaign</div></div>
+        <div class="stat" data-glean-id="stat-surfaces"><div class="n">3</div><div class="l">surfaces: Chat, Agents, MCP</div></div>
+      </div>
+      <div class="hero-ctas rv d4">
+        <a class="btn primary" href="#simulator">Run a workflow →</a>
+        <a class="btn" href="#explorer">Browse all 26 tools</a>
+      </div>
+    </div>
+    <div class="demo rv d2" data-glean-id="hero-demo" data-skip-annotation>
+      <div class="demo-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">Glean Chat</span><span class="live"><span class="pulse"></span>Live Salesforce data</span></div>
+      <div class="demo-body">
+        <div class="prompt-box"><div class="g">G</div><div><span id="typed"></span><span class="caret"></span></div></div>
+        <div class="picked-label">Glean selects</div>
+        <div class="picked" id="picked"></div>
+        <div class="demo-foot"><span class="sf-pill">● Salesforce</span><span>Runs with your OAuth and permissions</span><div class="demo-dots" id="demodots"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SURFACES -->
+<section id="surfaces" data-glean-id="surfaces">
+  <div class="wrap">
+    <div class="section-head">
+      <div><p class="eyebrow">01 · Where you can use the tools</p><h2 data-glean-id="surfaces-title">Same tools.<br>Three ways in.</h2></div>
+      <p class="lede">Ask once in Chat, automate it with an Agent, or call it from an external MCP client. Your Glean admin controls where tools are available.</p>
+    </div>
+    <div class="surface-tabs" role="tablist" aria-label="Surfaces">
+      <button class="stab" role="tab" id="tab-chat" aria-controls="surface-chat" aria-selected="true" data-s="chat" data-glean-id="surface-tab-chat"><div class="k">Ask</div><div class="t">Glean Chat</div><div class="d">Ask for Salesforce information or actions in natural language.</div></button>
+      <button class="stab" role="tab" id="tab-agents" aria-controls="surface-agents" aria-selected="false" data-s="agents" data-glean-id="surface-tab-agents"><div class="k">Automate</div><div class="t">Glean Agents</div><div class="d">Add Salesforce tools to workflows that look up records, log activity, or update your CRM.</div></button>
+      <button class="stab" role="tab" id="tab-mcp" aria-controls="surface-mcp" aria-selected="false" data-s="mcp" data-glean-id="surface-tab-mcp"><div class="k">Extend</div><div class="t">Glean MCP Server</div><div class="d">When enabled, use the same tools from a compatible external MCP client connected to Glean.</div></button>
+    </div>
+
+    <div class="spanel" role="tabpanel" id="surface-chat" aria-labelledby="tab-chat" data-glean-id="surface-chat">
+      <div class="spanel-grid">
+        <div class="copy"><h3>Ask in plain language.</h3><p>Glean picks the right Salesforce tool, reads or writes the live record, and answers in context. You never leave the conversation.</p></div>
+        <div class="mock">
+          <div class="bubble me">What changed on the Northwind deal this week? Move it to Proposal if the security review is booked.</div>
+          <div class="bubble ai"><div class="tl"><span class="tchip"><span class="badge read">READ</span>Get opportunity</span><span class="tchip"><span class="badge write">WRITE</span>Update Salesforce Opportunity</span></div>The security review is set for Dec 9, so I moved <b>Northwind: Fleet Expansion</b> from Discovery to <b>Proposal</b>. The amount stays at $480K.</div>
+        </div>
+      </div>
+    </div>
+    <div class="spanel" role="tabpanel" id="surface-agents" aria-labelledby="tab-agents" data-glean-id="surface-agents" hidden>
+      <div class="spanel-grid">
+        <div class="copy"><h3>Make it repeatable.</h3><p>Drop Salesforce tools into agent steps. The agent looks up records, logs activity, or updates your CRM the same way every time.</p></div>
+        <div class="mock">
+          <div class="mono" style="font-size:11px;letter-spacing:.12em;color:var(--artifact-text-secondary);text-transform:uppercase;margin-bottom:6px">Agent · Post-meeting CRM update</div>
+          <div class="flow">
+            <div class="fstep"><div class="fnum">1</div><div>Read meeting notes</div><span class="tchip">Glean</span></div>
+            <div class="fstep sf"><div class="fnum">2</div><div>Get opportunity</div><span class="badge read">READ</span></div>
+            <div class="fstep sf"><div class="fnum">3</div><div>Create call log</div><span class="badge write">WRITE</span></div>
+            <div class="fstep sf"><div class="fnum">4</div><div>Update Salesforce Opportunity</div><span class="badge write">WRITE</span></div>
+            <div class="fstep sf"><div class="fnum">5</div><div>Create note</div><span class="badge write">WRITE</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spanel" role="tabpanel" id="surface-mcp" aria-labelledby="tab-mcp" data-glean-id="surface-mcp" hidden>
+      <div class="spanel-grid">
+        <div class="copy"><h3>Bring your own client.</h3><p>When the Glean MCP Server is enabled, a compatible external MCP client connects to Glean and calls the same Salesforce tools, with the same permission checks.</p></div>
+        <div class="mock"><div class="code"><span class="c">// external MCP client → Glean</span>
+<span class="k">call_tool</span>(<span class="s">"Get account"</span>, {
+  account: <span class="s">"Lakeshore Components"</span>
+})
+<span class="c">// Glean → Salesforce API (your OAuth)</span>
+→ Owner: <span class="s">K. McIvor</span> · Open opps: <span class="s">1</span></div></div>
+      </div>
+    </div>
+    <div class="admin-note"><span class="badge write">ADMIN</span><span><b>Your Glean admin controls</b> which surfaces expose Salesforce tools.</span></div>
+  </div>
+</section>
+
+<!-- EXPLORER -->
+<section id="explorer" data-glean-id="explorer">
+  <div class="wrap">
+    <div class="section-head">
+      <div><p class="eyebrow">02 · Tool explorer</p><h2 data-glean-id="explorer-title">26 tools, four jobs.</h2></div>
+      <p class="lede">Pick a job, search, or filter by read or write. Select any tool to see an example request and the workflows it appears in.</p>
+    </div>
+    <div class="compbar" id="compbar" data-glean-id="explorer-composition" data-skip-annotation></div>
+    <p class="compnote" id="compnote" data-skip-annotation></p>
+    <div class="controls">
+      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="text" placeholder="Search tools, e.g. “campaign” or “opportunity”" aria-label="Search tools"></label>
+      <div class="seg-toggle" role="group" aria-label="Read or write">
+        <button type="button" data-mode="all" aria-pressed="true">All</button>
+        <button type="button" data-mode="read" aria-pressed="false">Read</button>
+        <button type="button" data-mode="write" aria-pressed="false">Write</button>
+      </div>
+    </div>
+    <div class="explorer">
+      <div id="groups" data-glean-id="explorer-groups" data-skip-annotation></div>
+      <aside class="detail" id="detail" data-glean-id="explorer-detail" data-skip-annotation aria-live="polite"></aside>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATOR -->
+<section id="simulator" data-glean-id="simulator">
+  <div class="wrap">
+    <div class="section-head">
+      <div><p class="eyebrow">03 · Workflow simulator</p><h2 data-glean-id="simulator-title">Watch one request<br>chain the tools.</h2></div>
+      <p class="lede">Choose a scenario and press Run. Each step calls a real tool from the catalog, and the Salesforce record on the right updates as it goes.</p>
+    </div>
+    <div class="scen" role="tablist" aria-label="Scenarios" id="scen" data-glean-id="simulator-scenarios" data-skip-annotation></div>
+    <div class="stage" data-glean-id="simulator-stage" data-skip-annotation>
+      <div class="console">
+        <div class="console-h"><span class="lbl" id="surf"></span><button type="button" class="run" id="run">▶ Run</button></div>
+        <div class="progress"><i id="prog"></i></div>
+        <div class="console-b">
+          <div class="uprompt"><span class="who" id="who">You</span><span id="uprompt"></span></div>
+          <div class="steps" id="steps"></div>
+          <div class="finish" id="finish"></div>
+        </div>
+      </div>
+      <div class="record" id="record">
+        <div class="record-h"><div class="ro" id="robj"></div><div class="rn" id="rname"></div></div>
+        <div class="fields" id="fields"></div>
+        <div class="writes"><span>Tool calls</span><span><b id="nreads">0</b> read · <b id="nwrites">0</b> write</span></div>
+      </div>
+    </div>
+    <p class="illus">Scenarios, companies, and people are illustrative examples.</p>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section id="trust" data-glean-id="trust">
+  <div class="wrap">
+    <div class="section-head">
+      <div><p class="eyebrow">04 · Security and access</p><h2 data-glean-id="trust-title">Your access.<br>Nothing more.</h2></div>
+      <p class="lede">Every request runs as you. Glean uses Salesforce OAuth for each user and respects Salesforce permissions and sharing rules.</p>
+    </div>
+    <div class="arch" data-glean-id="trust-architecture">
+      <div class="node" data-glean-id="arch-user"><div class="nk">You</div><div class="nt">User or external MCP client</div><div class="nd">Asks a question or runs an agent</div></div>
+      <div class="conn"><div class="cl">MCP / Glean UI</div><div class="line"><i></i></div><div class="cs">How clients connect to Glean</div></div>
+      <div class="node glean" data-glean-id="arch-glean"><div class="nk">Glean</div><div class="nt">Picks and runs the tool</div><div class="chips"><span>Chat</span><span>Agents</span><span>MCP Server</span></div><div class="nd">Admin decides where tools are available</div></div>
+      <div class="conn sfc"><div class="cl">Salesforce API</div><div class="line"><i></i></div><div class="cs">Per-user OAuth · reads and writes live data</div></div>
+      <div class="node sf" data-glean-id="arch-salesforce"><div class="nk">Salesforce org</div><div class="nt">Live records</div><div class="nd">Accounts, contacts, leads, opportunities, activities, campaigns</div><div class="rules">✓ Your permissions and sharing rules</div></div>
+    </div>
+    <div class="principles">
+      <div class="pr" data-glean-id="principle-admin"><div class="pn">01</div><h3>Admin-controlled</h3><p>Your Glean admin chooses where Salesforce tools are available: Chat, Agents, or the MCP Server.</p></div>
+      <div class="pr" data-glean-id="principle-oauth"><div class="pn">02</div><h3>OAuth for each user</h3><p>Each user connects with their own Salesforce OAuth, so Glean acts as you, not as a shared service account.</p></div>
+      <div class="pr" data-glean-id="principle-permissions"><div class="pn">03</div><h3>Salesforce rules apply</h3><p>Salesforce permissions and sharing rules decide what you can see and change. Glean doesn't add access.</p></div>
+    </div>
+    <div class="clarify" data-glean-id="trust-clarify"><div class="ck">Good to know</div><p><b>MCP</b> is how external clients connect to Glean. <b>Salesforce API access</b> is how Glean reads or writes live Salesforce data.</p></div>
+  </div>
+</section>
+
+<!-- DOCS -->
+<section id="docs" data-glean-id="docs">
+  <div class="wrap">
+    <div class="section-head" style="margin-bottom:28px">
+      <div><p class="eyebrow">05 · Documentation</p><h2 data-glean-id="docs-title">Go deeper.</h2></div>
+    </div>
+    <div class="docs">
+      <div class="doc" data-glean-id="docs-glean"><div class="dk2">Glean</div><ul><li>Salesforce tool guide</li><li>Salesforce setup</li><li>Chat, Agents, and MCP availability</li></ul></div>
+      <div class="doc" data-glean-id="docs-salesforce"><div class="dk2">Salesforce</div><ul><li>Record operations</li><li>Object and field metadata</li><li>Campaign membership</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">Based on “Salesforce tools in Glean · December 2026.” Example prompts and scenario data are illustrative.</div></footer>
+
+<script>
+(function(){
+var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var CATS = [
+  {id:'find', name:'Find records & explore data', short:'Find & explore'},
+  {id:'crm', name:'Create & update CRM records', short:'Create & update'},
+  {id:'activity', name:'Capture activity & follow up', short:'Log activity'},
+  {id:'campaign', name:'Manage campaigns & membership', short:'Campaigns'}
+];
+var TOOLS = [
+  ['get-account','Get account','find','Look up a specific account.','read','Account','Pull up Northwind Industrial: owner, segment, and open opportunities.'],
+  ['get-contact','Get contact','find','Look up a specific contact.','read','Contact','Who is Dana Ruiz at Northwind, and when did we last talk?'],
+  ['get-lead','Get lead','find','Look up a specific lead.','read','Lead','Show me the lead for Priya Shah from the Detroit summit.'],
+  ['lead-by-id','Retrieve lead by ID','find','Look up a lead using its Salesforce record ID.','read','Lead','Open lead 00Q5e00000AbCdE and summarize it.'],
+  ['get-opportunity','Get opportunity','find','Look up a specific opportunity.','read','Opportunity','What stage is the Northwind Fleet Expansion deal in?'],
+  ['get-user','Get user info','find','Look up information about a Salesforce user.','read','User','Who owns the Midwest manufacturing territory in Salesforce?'],
+  ['soql','Search Salesforce with SOQL','find','Run a Salesforce Object Query Language (SOQL) query to retrieve live records.','read','Any object','Which of my opportunities close this quarter with no next step?'],
+  ['context-selector','Salesforce Context Selector','find','Explore Salesforce objects and fields to identify the right data for your request.','read','Schema','Where do we track renewal risk in Salesforce?'],
+  ['all-fields','Get all fields for an object','find','List the available standard and custom fields for a Salesforce object.','read','Schema','What custom fields exist on the Opportunity object?'],
+  ['create-account','Create account','crm','Create a new account.','write','Account','Create an account for Lakeshore Components in Cleveland, OH.'],
+  ['update-account','Update account','crm','Edit an existing account.','write','Account','Change Northwind’s industry to Industrial Manufacturing.'],
+  ['create-contact','Create contact','crm','Create a contact to track a person in Salesforce.','write','Contact','Add Marcus Lee, VP Operations at Lakeshore, as a contact.'],
+  ['update-contact','Update contact','crm','Edit an existing contact.','write','Contact','Dana Ruiz was promoted to CIO. Update her title.'],
+  ['associate-contact','Associate contact to account','crm','Link a contact to an account.','write','Contact ↔ Account','Link Marcus Lee to the Lakeshore Components account.'],
+  ['create-lead','Create lead','crm','Create a lead to track a new prospect.','write','Lead','Create a lead for the plant manager I met at the summit.'],
+  ['update-lead','Update lead','crm','Edit an existing lead.','write','Lead','Mark Priya Shah’s lead as Working and add her phone number.'],
+  ['create-opportunity','Create opportunity','crm','Create an opportunity to track a potential deal.','write','Opportunity','Open a $250K opportunity for Lakeshore closing in Q2.'],
+  ['update-opportunity','Update Salesforce Opportunity','crm','Update fields such as stage, amount, or close date on an existing opportunity.','write','Opportunity','Move Fleet Expansion to Proposal and set the close date to Jan 30.'],
+  ['send-email','Send email','activity','Send a new email through your connected Salesforce org.','write','Email','Send Dana a recap of today’s call with next steps.'],
+  ['log-email','Log email activity','activity','Record an email interaction on related Salesforce records.','write','Activity','Log the recap email to the Northwind opportunity.'],
+  ['complete-task','Complete task','activity','Mark an existing Salesforce task as complete.','write','Task','Close out my overdue follow-up tasks for Northwind.'],
+  ['call-log','Create call log','activity','Record a call and its details in Salesforce.','write','Activity','Log a 30-minute call with Dana about pilot scope.'],
+  ['create-note','Create note','activity','Save a note on a Salesforce record.','write','Note','Save my call notes to the Fleet Expansion opportunity.'],
+  ['create-campaign','Create campaign','campaign','Create a campaign to track a marketing initiative.','write','Campaign','Create a campaign for the Detroit Mobility Summit.'],
+  ['lead-to-campaign','Add lead to campaign','campaign','Add a lead as a campaign member.','write','Campaign member','Add every new summit lead to the summit campaign.'],
+  ['contact-to-campaign','Add contact to campaign','campaign','Add a contact as a campaign member.','write','Campaign member','Add the Northwind buying group to the Q1 webinar campaign.']
+].map(function(t){return {id:t[0],name:t[1],cat:t[2],desc:t[3],mode:t[4],obj:t[5],ex:t[6]};});
+var byName = {}; TOOLS.forEach(function(t){byName[t.name]=t;});
+
+var SCEN = [
+  {id:'post-call', title:'After a customer call', surface:'Glean Chat', who:'You',
+   prompt:'Just got off with Dana at Northwind. Log the call, move Fleet Expansion to Proposal with a Jan 30 close, and send her the recap.',
+   obj:'Opportunity', name:'Northwind · Fleet Expansion',
+   fields:[['Stage','Discovery'],['Amount','$480,000'],['Close date','Feb 27, 2027'],['Next step','None'],['Last activity','Nov 18 · Meeting']],
+   steps:[
+    ['Get opportunity','Found Fleet Expansion · Stage: Discovery',{}],
+    ['Create call log','Logged a 32-minute call with Dana Ruiz',{'Last activity':'Dec 3 · Call'}],
+    ['Create note','Saved call notes: pilot scope, security review, 75 users',{}],
+    ['Update Salesforce Opportunity','Stage, close date, and next step updated',{'Stage':'Proposal','Close date':'Jan 30, 2027','Next step':'Security review with IT'}],
+    ['Send email','Recap sent to Dana Ruiz',{}],
+    ['Log email activity','Recap logged to the opportunity and contact',{'Last activity':'Dec 3 · Email'}]
+   ], done:'Done in one request: the deal moved to Proposal, the call is logged, and the recap is on file.'},
+  {id:'event-leads', title:'New leads from an event', surface:'Glean Agents', who:'Agent',
+   prompt:'Event follow-up agent: turn the Detroit Mobility Summit attendee list into leads, add everyone to the campaign, and send follow-ups.',
+   obj:'Campaign', name:'Detroit Mobility Summit 2026',
+   fields:[['Campaign','Not created'],['Members','0'],['New leads','0'],['Follow-ups sent','0']],
+   steps:[
+    ['Create campaign','Campaign created for the summit',{'Campaign':'In progress'}],
+    ['Search Salesforce with SOQL','Checked 14 attendees: 9 are new, 5 are existing contacts',{}],
+    ['Create lead','Created 9 leads with company and title',{'New leads':'9'}],
+    ['Add lead to campaign','Added 9 leads as campaign members',{'Members':'9'}],
+    ['Add contact to campaign','Added 5 existing contacts',{'Members':'14'}],
+    ['Send email','Sent personalized follow-ups to 14 attendees',{'Follow-ups sent':'14'}],
+    ['Log email activity','Logged each email on its lead or contact',{}]
+   ], done:'Every attendee is in Salesforce, tied to the campaign, and followed up, with no duplicates.'},
+  {id:'pipeline', title:'Monday pipeline cleanup', surface:'Glean Chat', who:'You',
+   prompt:'Which of my opps close this month with no next step? Push the stale ones to Q1 and close out my overdue tasks.',
+   obj:'Report view', name:'My pipeline · December',
+   fields:[['Closing in December','6 opps'],['Missing next step','3'],['Overdue tasks','4'],['December pipeline','$1.2M']],
+   steps:[
+    ['Search Salesforce with SOQL','Found 6 open opps closing in December; 3 have no next step',{}],
+    ['Get opportunity','Reviewed recent activity on the 3 flagged deals',{}],
+    ['Update Salesforce Opportunity','Moved 2 close dates to Q1 and added next steps to all 3',{'Closing in December':'4 opps','Missing next step':'0','December pipeline':'$860K'}],
+    ['Complete task','Marked 4 overdue follow-up tasks complete',{'Overdue tasks':'0'}]
+   ], done:'The December forecast now reflects reality: 4 deals with next steps and no overdue tasks.'},
+  {id:'new-account', title:'Set up a new account', surface:'Glean MCP Server', who:'Client',
+   prompt:'From an external MCP client: set up Lakeshore Components with Marcus Lee as the main contact and open a $250K opportunity.',
+   obj:'Account', name:'Lakeshore Components',
+   fields:[['Account','Not in Salesforce'],['Required fields','Unknown'],['Primary contact','None'],['Open opportunities','0']],
+   steps:[
+    ['Salesforce Context Selector','Identified Account, Contact, and Opportunity as targets',{}],
+    ['Get all fields for an object','Account requires Industry and Billing State',{'Required fields':'Industry, Billing State'}],
+    ['Create account','Created Lakeshore Components · Cleveland, OH',{'Account':'Created'}],
+    ['Create contact','Created Marcus Lee, VP Operations',{}],
+    ['Associate contact to account','Linked Marcus Lee to Lakeshore',{'Primary contact':'Marcus Lee'}],
+    ['Create opportunity','Opened Lakeshore · Platform Pilot · $250K',{'Open opportunities':'1 · $250K'}]
+   ], done:'A new account, contact, and opportunity, with required fields checked before anything was written.'}
+];
+
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function badge(m){return '<span class="badge '+m+'">'+(m==='read'?'READ':'WRITE')+'</span>';}
+
+/* ---------- HERO DEMO ---------- */
+var DEMOS = [
+  {p:'What’s the latest on the Northwind opportunity?', t:[['Get opportunity','Proposal · $480K · closes Jan 30']]},
+  {p:'Log my call with Dana and move the deal to Proposal.', t:[['Create call log','Call logged'],['Update Salesforce Opportunity','Stage → Proposal']]},
+  {p:'Which of my opps close this quarter with no next step?', t:[['Search Salesforce with SOQL','3 records found']]},
+  {p:'Add everyone I met at the summit to the Q1 campaign.', t:[['Add lead to campaign','9 leads added'],['Add contact to campaign','5 contacts added']]}
+];
+var typed=document.getElementById('typed'), picked=document.getElementById('picked'), dots=document.getElementById('demodots');
+var di=0, timers=[];
+DEMOS.forEach(function(_,i){var b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Example '+(i+1));b.onclick=function(){playDemo(i);};dots.appendChild(b);});
+function clearT(){timers.forEach(clearTimeout);timers=[];}
+function later(fn,ms){timers.push(setTimeout(fn,ms));}
+function playDemo(i){
+  clearT(); di=i;
+  [].forEach.call(dots.children,function(b,j){b.classList.toggle('on',j===i);});
+  var d=DEMOS[i]; picked.innerHTML='';
+  d.t.forEach(function(x){var t=byName[x[0]];var el=document.createElement('div');el.className='pick';el.innerHTML=badge(t.mode)+'<span>'+esc(t.name)+'</span><span class="res">'+esc(x[1])+'</span>';picked.appendChild(el);});
+  var picks=picked.children;
+  if(reduce){typed.textContent=d.p;[].forEach.call(picks,function(p){p.classList.add('in');});later(function(){playDemo((i+1)%DEMOS.length);},6000);return;}
+  typed.textContent=''; var k=0;
+  (function type(){ if(k<=d.p.length){typed.textContent=d.p.slice(0,k);k++;later(type,26);} else {
+     [].forEach.call(picks,function(p,j){later(function(){p.classList.add('in');},350+j*450);});
+     later(function(){playDemo((i+1)%DEMOS.length);},3400+picks.length*450);
+  }})();
+}
+playDemo(0);
+
+/* ---------- SURFACES ---------- */
+var stabs=[].slice.call(document.querySelectorAll('.stab'));
+function selectSurface(s){
+  stabs.forEach(function(b){var on=b.dataset.s===s;b.setAttribute('aria-selected',on?'true':'false');var p=document.getElementById('surface-'+b.dataset.s);p.hidden=!on;p.setAttribute('aria-hidden',on?'false':'true');});
+}
+stabs.forEach(function(b){b.addEventListener('click',function(){selectSurface(b.dataset.s);});});
+
+/* ---------- EXPLORER ---------- */
+var state={cat:null,mode:'all',q:'',sel:'update-opportunity'};
+var compbar=document.getElementById('compbar'), groups=document.getElementById('groups'), detail=document.getElementById('detail'), compnote=document.getElementById('compnote');
+CATS.forEach(function(c){
+  var n=TOOLS.filter(function(t){return t.cat===c.id;}).length;
+  var b=document.createElement('button');b.type='button';b.className='seg';b.style.flex=n+' 1 0';b.dataset.cat=c.id;b.dataset.gleanId='seg-'+c.id;
+  b.setAttribute('aria-pressed','false');b.innerHTML='<span class="sn">'+n+'</span><span class="sl">'+esc(c.short)+'</span>';
+  b.onclick=function(){state.cat=state.cat===c.id?null:c.id;renderTools();};
+  compbar.appendChild(b);
+  var g=document.createElement('div');g.className='group';g.dataset.cat=c.id;g.dataset.gleanId='group-'+c.id;
+  g.innerHTML='<div class="group-h"><h3>'+esc(c.name)+'</h3><span class="cnt"></span></div><div class="tiles"></div>';
+  var tiles=g.querySelector('.tiles');
+  TOOLS.filter(function(t){return t.cat===c.id;}).forEach(function(t){
+    var el=document.createElement('button');el.type='button';el.className='tile';el.dataset.id=t.id;el.dataset.gleanId='tool-'+t.id;
+    el.innerHTML='<span class="tn">'+esc(t.name)+'</span><span class="td">'+esc(t.desc)+'</span><span class="tm">'+badge(t.mode)+'<span class="obj">'+esc(t.obj)+'</span></span>';
+    el.onclick=function(){state.sel=t.id;renderTools();renderDetail();};
+    tiles.appendChild(el);
+  });
+  groups.appendChild(g);
+});
+var emptyEl=document.createElement('div');emptyEl.className='empty';emptyEl.hidden=true;emptyEl.textContent='No tools match. Try “record”, “email”, or clear the filters.';groups.appendChild(emptyEl);
+var nRead=TOOLS.filter(function(t){return t.mode==='read';}).length;
+compnote.textContent=nRead+' read tools look things up. '+(TOOLS.length-nRead)+' write tools change Salesforce for you. Click a segment to filter.';
+document.querySelectorAll('.seg-toggle button').forEach(function(b){b.onclick=function(){state.mode=b.dataset.mode;renderTools();};});
+document.getElementById('q').addEventListener('input',function(e){state.q=e.target.value.trim().toLowerCase();renderTools();});
+document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')e.preventDefault();});
+function matches(t){
+  if(state.cat&&t.cat!==state.cat)return false;
+  if(state.mode!=='all'&&t.mode!==state.mode)return false;
+  if(state.q){var hay=(t.name+' '+t.desc+' '+t.obj).toLowerCase();if(hay.indexOf(state.q)<0)return false;}
+  return true;
+}
+function renderTools(){
+  [].forEach.call(compbar.children,function(b){b.setAttribute('aria-pressed',b.dataset.cat===state.cat?'true':'false');});
+  document.querySelectorAll('.seg-toggle button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===state.mode?'true':'false');});
+  var total=0;
+  [].forEach.call(groups.querySelectorAll('.group'),function(g){
+    var vis=0;
+    [].forEach.call(g.querySelectorAll('.tile'),function(el){var t=TOOLS.filter(function(x){return x.id===el.dataset.id;})[0];var m=matches(t);el.hidden=!m;if(m)vis++;el.setAttribute('aria-pressed',el.dataset.id===state.sel?'true':'false');});
+    g.hidden=vis===0; g.querySelector('.cnt').textContent=vis+' tool'+(vis===1?'':'s'); total+=vis;
+  });
+  emptyEl.hidden=total>0;
+}
+function renderDetail(){
+  var t=TOOLS.filter(function(x){return x.id===state.sel;})[0];
+  var cat=CATS.filter(function(c){return c.id===t.cat;})[0];
+  var used=SCEN.filter(function(s){return s.steps.some(function(st){return st[0]===t.name;});});
+  detail.innerHTML='<div class="dk">'+esc(cat.name)+'</div><h3>'+esc(t.name)+'</h3><p class="dd">'+esc(t.desc)+'</p>'+
+   '<div class="meta">'+badge(t.mode)+'<span>Object: '+esc(t.obj)+'</span><span>Chat · Agents · MCP</span></div>'+
+   '<div class="dk">Try asking</div><div class="ask"><div class="q">'+esc(t.ex)+'</div></div>'+
+   '<div class="used"><div class="dk">Appears in simulator</div>'+
+   (used.length?'<div class="links">'+used.map(function(s){return '<button type="button" data-sc="'+s.id+'"><span>'+esc(s.title)+'</span><span>▶</span></button>';}).join('')+'</div>':'<div class="none">Not in a sample workflow. Ask for it directly in Chat.</div>')+'</div>'+
+   '<p class="illus">'+(t.mode==='write'?'Write tools act with your Salesforce permissions.':'Read tools return live records you already have access to.')+'</p>';
+  detail.querySelectorAll('[data-sc]').forEach(function(b){b.onclick=function(){selectScen(b.dataset.sc);document.getElementById('simulator').scrollIntoView({behavior:reduce?'auto':'smooth'});setTimeout(runScen,reduce?0:600);};});
+}
+renderTools();renderDetail();
+
+/* ---------- SIMULATOR ---------- */
+var scenEl=document.getElementById('scen'), stepsEl=document.getElementById('steps'), fieldsEl=document.getElementById('fields'), finishEl=document.getElementById('finish'), runBtn=document.getElementById('run'), prog=document.getElementById('prog');
+var cur=SCEN[0], simTimers=[];
+SCEN.forEach(function(s){
+  var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.sc=s.id;b.dataset.gleanId='scenario-'+s.id;
+  b.innerHTML='<span class="ss">'+esc(s.surface)+'</span><span class="st">'+esc(s.title)+'</span>';
+  b.onclick=function(){selectScen(s.id);};scenEl.appendChild(b);
+});
+function selectScen(id){
+  simTimers.forEach(clearTimeout);simTimers=[];
+  cur=SCEN.filter(function(s){return s.id===id;})[0];
+  [].forEach.call(scenEl.children,function(b){b.setAttribute('aria-selected',b.dataset.sc===id?'true':'false');});
+  document.getElementById('surf').textContent=cur.surface+' · '+cur.steps.length+' steps';
+  document.getElementById('who').textContent=cur.who;
+  document.getElementById('uprompt').textContent=cur.prompt;
+  document.getElementById('robj').textContent=cur.obj;
+  document.getElementById('rname').textContent=cur.name;
+  fieldsEl.innerHTML=cur.fields.map(function(f){return '<div class="field" data-k="'+esc(f[0])+'"><span class="fk">'+esc(f[0])+'</span><span class="fv">'+esc(f[1])+'</span></div>';}).join('');
+  stepsEl.innerHTML=cur.steps.map(function(st,i){var t=byName[st[0]];return '<div class="step" data-i="'+i+'"><div class="sic">'+(i+1)+'</div><div><div class="row1"><span class="tname">'+esc(t.name)+'</span>'+badge(t.mode)+'</div><div class="tres">'+esc(st[1])+'</div></div></div>';}).join('');
+  finishEl.classList.remove('in');finishEl.textContent=cur.done;
+  prog.style.width='0';runBtn.disabled=false;runBtn.textContent='▶ Run';
+  document.getElementById('nreads').textContent='0';document.getElementById('nwrites').textContent='0';
+}
+function applyStep(i){
+  var st=cur.steps[i], t=byName[st[0]];
+  var stepEls=stepsEl.children;
+  if(i>0){stepEls[i-1].classList.remove('active');stepEls[i-1].classList.add('done');stepEls[i-1].querySelector('.sic').textContent='✓';}
+  stepEls[i].classList.add('active');
+  Object.keys(st[2]).forEach(function(k){
+    var row=fieldsEl.querySelector('[data-k="'+k.replace(/"/g,'\\"')+'"]'); if(!row)return;
+    var fv=row.querySelector('.fv'); var old=fv.textContent.replace(/^.*\u2009/,'');
+    fv.innerHTML='<s>'+esc(old)+'</s>\u2009'+esc(st[2][k]);
+    row.classList.add('flash'); simTimers.push(setTimeout(function(){row.classList.remove('flash');},1400));
+  });
+  var r=document.getElementById(t.mode==='read'?'nreads':'nwrites'); r.textContent=String(+r.textContent+1);
+  prog.style.width=((i+1)/cur.steps.length*100)+'%';
+}
+function finishRun(){
+  var last=stepsEl.lastElementChild; last.classList.remove('active');last.classList.add('done');last.querySelector('.sic').textContent='✓';
+  finishEl.classList.add('in');runBtn.disabled=false;runBtn.textContent='↻ Replay';
+}
+function runScen(){
+  selectScen(cur.id); runBtn.disabled=true; runBtn.textContent='Running…';
+  if(reduce){cur.steps.forEach(function(_,i){applyStep(i);});finishRun();return;}
+  cur.steps.forEach(function(_,i){simTimers.push(setTimeout(function(){applyStep(i);},300+i*1100));});
+  simTimers.push(setTimeout(finishRun,300+cur.steps.length*1100));
+}
+runBtn.onclick=runScen;
+selectScen(SCEN[0].id);
+
+/* ---------- NAV SCROLLSPY ---------- */
+var links=[].slice.call(document.querySelectorAll('#navlinks a'));
+if('IntersectionObserver' in window){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('active',a.dataset.sec===e.target.id);});}});},{rootMargin:'-45% 0px -50% 0px'});
+  links.forEach(function(a){var s=document.getElementById(a.dataset.sec);if(s)io.observe(s);});
+}
+
+/* ---------- REVEAL FOR COMMENTS ---------- */
+window.gleanArtifact=window.gleanArtifact||{};
+window.gleanArtifact.revealElement=function(id){
+  if(!id)return Promise.resolve();
+  if(/^surface-(chat|agents|mcp)$/.test(id)){selectSurface(id.replace('surface-',''));}
+  else if(id.indexOf('tool-')===0||id.indexOf('group-')===0){
+    var tid=id.replace(/^tool-/,''), gid=id.replace(/^group-/,'');
+    var known=TOOLS.some(function(t){return t.id===tid;})||CATS.some(function(c){return c.id===gid;});
+    if(known){state.cat=null;state.mode='all';state.q='';document.getElementById('q').value='';renderTools();}
+  }
+  else if(id.indexOf('scenario-')===0){var sid=id.replace('scenario-','');if(SCEN.some(function(s){return s.id===sid;})&&cur.id!==sid)selectScen(sid);}
+  return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r);});});
+};
+})();
+</script>
+
+<script>
+  if (window.GleanBridge) {
+    window.GleanBridge.postMessage({
+      actionId: 'export-pdf',
+      type: 'glean-add-menu',
+      metadata: { label: 'Export as PDF', icon: 'export' }
+    });
+    window.GleanBridge.onMessage('action', function(data) {
+      if (data.actionId === 'export-pdf') window.print();
+    });
+  }
+  function prepareChartsForPrint() {
+    if (typeof echarts === 'undefined') return;
+    document.querySelectorAll('[_echarts_instance_]').forEach(function(el) {
+      var chart = echarts.getInstanceByDom(el);
+      if (!chart) return;
+      var img = new Image();
+      img.src = chart.getDataURL({ type: 'png', pixelRatio: 2 });
+      img.className = 'print-chart-img';
+      img.style.cssText = 'width:100%;height:100%;object-fit:contain;position:absolute;top:0;left:0;z-index:10;';
+      el.dataset.prevPosition = el.style.position;
+      el.style.position = 'relative';
+      el.appendChild(img);
+    });
+  }
+  function cleanUpAfterPrint() {
+    document.querySelectorAll('.print-chart-img').forEach(function(img){ img.remove(); });
+  }
+  window.addEventListener('beforeprint', prepareChartsForPrint);
+  window.addEventListener('afterprint', cleanUpAfterPrint);
+</script>
+<!-- build: salesforce-tools-in-glean v1 2026-12-03 -->
+</body>
+</html>
