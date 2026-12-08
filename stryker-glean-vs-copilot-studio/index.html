@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+
+
+<title>Stryker × Glean · Glean and Copilot Studio, side by side</title>
+<style>
+:root{
+  --artifact-bg:#FBFAF7;
+  --artifact-surface:#FFFFFF;
+  --artifact-ink:#16161A;
+  --artifact-muted:#5B5B66;
+  --artifact-faint:#8A8A94;
+  --artifact-line:#E6E3DA;
+  --artifact-line-strong:#CFCABD;
+  --artifact-gold:#A97A06;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#FFF5DA;
+  --artifact-gold-ink:#5C4200;
+  --artifact-slate:#55657A;
+  --artifact-slate-soft:#EEF1F5;
+  --artifact-slate-ink:#2E3A4A;
+  --artifact-good:#2F7D4F;
+  --artifact-good-soft:#E7F4EC;
+  --artifact-warn:#9A5B00;
+  --artifact-warn-soft:#FDF0DC;
+  --artifact-shadow:0 1px 2px rgba(22,22,26,.04),0 8px 24px rgba(22,22,26,.05);
+  --artifact-hero-a:#FFF8E6;
+}
+html[data-theme='dark']{
+  --artifact-bg:#111114;
+  --artifact-surface:#18181C;
+  --artifact-ink:#F2F1EC;
+  --artifact-muted:#A9A9B3;
+  --artifact-faint:#7D7D88;
+  --artifact-line:#2C2C33;
+  --artifact-line-strong:#3D3D46;
+  --artifact-gold:#F0B73A;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#2A2312;
+  --artifact-gold-ink:#F6D58A;
+  --artifact-slate:#9DB0C6;
+  --artifact-slate-soft:#1E242C;
+  --artifact-slate-ink:#C9D6E4;
+  --artifact-good:#6CCB92;
+  --artifact-good-soft:#15261C;
+  --artifact-warn:#F0B56A;
+  --artifact-warn-soft:#2A2012;
+  --artifact-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --artifact-hero-a:#1D1A12;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--artifact-bg);color:var(--artifact-ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--artifact-gold)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+/* nav */
+.topnav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--artifact-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--artifact-line)}
+.topnav .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:14px;white-space:nowrap}
+.brand .x{color:var(--artifact-gold)}
+.navlinks{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.navlinks::-webkit-scrollbar{display:none}
+.navlinks a{font-size:13px;color:var(--artifact-muted);text-decoration:none;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.navlinks a:hover{color:var(--artifact-ink);background:var(--artifact-surface)}
+.navlinks a.active{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft)}
+/* hero */
+.hero{padding:76px 0 56px;background:radial-gradient(1200px 400px at 85% -10%,var(--artifact-hero-a),transparent 70%)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+h1{font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-.03em;margin:14px 0 18px;font-weight:750}
+h1 .soft{color:var(--artifact-faint)}
+.lede{font-size:20px;color:var(--artifact-muted);max-width:760px;margin:0}
+.lede strong{color:var(--artifact-ink)}
+.hero-split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+.hero-card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px;box-shadow:var(--artifact-shadow)}
+.hero-card .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+.tag.ms{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.tag.gl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.hero-card h3{font-size:22px;margin:14px 0 6px;letter-spacing:-.01em}
+.hero-card p{margin:0;color:var(--artifact-muted)}
+.hero-card.glean{border-color:color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line))}
+.verdict{margin-top:18px;display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--artifact-muted)}
+.verdict b{color:var(--artifact-ink)}
+/* sections */
+section{padding:64px 0;border-top:1px solid var(--artifact-line)}
+.sec-head{display:grid;grid-template-columns:200px 1fr;gap:28px;margin-bottom:32px}
+.sec-num{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold);padding-top:10px}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:720}
+.sec-head p{margin:0;color:var(--artifact-muted);font-size:17px;max-width:720px}
+/* overlap */
+.overlap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ov{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.ov .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.ov h4{margin:8px 0 6px;font-size:17px}
+.ov p{margin:0;font-size:14.5px;color:var(--artifact-muted)}
+.ov.diff{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.ov.diff .k,.ov.diff p{color:var(--artifact-gold-ink)}
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.stack{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:0}
+.stack h3{margin:0 0 4px;font-size:19px}
+.stack .sub{font-size:14px;color:var(--artifact-muted);margin:0 0 18px}
+.layer{border-radius:12px;padding:14px 16px;font-size:14.5px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink)}
+.layer b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--artifact-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;padding:4px 9px;border-radius:999px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.arrow{align-self:center;color:var(--artifact-faint);font-size:18px;line-height:1;padding:6px 0}
+.agents-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.agent-box{border:1px dashed var(--artifact-line-strong);border-radius:10px;padding:10px;font-size:13px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.agent-box .t{font-weight:650;font-size:13.5px}
+.agent-box .s{color:var(--artifact-muted);font-size:12px;margin-top:4px}
+.layer.index{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:color-mix(in srgb,var(--artifact-gold-mark) 40%,transparent)}
+.layer.index b{color:var(--artifact-gold-ink)}
+.layer.index .chip{background:var(--artifact-surface);color:var(--artifact-ink)}
+.stack-note{margin-top:16px;font-size:14px;color:var(--artifact-muted);border-top:1px solid var(--artifact-line);padding-top:14px}
+.stack-note b{color:var(--artifact-ink)}
+/* compare table */
+.tablewrap{overflow-x:auto;border:1px solid var(--artifact-line);border-radius:16px;background:var(--artifact-surface)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;vertical-align:top;padding:16px 18px;border-bottom:1px solid var(--artifact-line);font-size:14.5px;color:var(--artifact-ink)}
+thead th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);background:var(--artifact-surface);position:sticky;top:0}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+tbody th{font-weight:650;width:19%;color:var(--artifact-ink)}
+td.ms{color:var(--artifact-muted);width:40%}
+td.gl{width:41%}
+td.gl strong{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);padding:0 4px;border-radius:4px}
+.colhead{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.ms{background:var(--artifact-slate)}
+.dot.gl{background:var(--artifact-gold-mark)}
+/* connector matrix */
+.conn-legend{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px;font-size:13px;color:var(--artifact-muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.native{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.pill.setup{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.pill.partner{background:var(--artifact-warn-soft);color:var(--artifact-warn)}
+.pill.custom{background:var(--artifact-bg);color:var(--artifact-muted);border:1px solid var(--artifact-line-strong)}
+.conn{display:grid;grid-template-columns:200px 1fr 1fr;border:1px solid var(--artifact-line);border-radius:16px;overflow:hidden;background:var(--artifact-surface)}
+.conn > div{padding:14px 18px;border-bottom:1px solid var(--artifact-line);font-size:14px;color:var(--artifact-ink)}
+.conn .h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);font-weight:700;background:var(--artifact-surface)}
+.conn .sys{font-weight:650}
+.conn .sys small{display:block;font-weight:400;color:var(--artifact-faint);font-size:12.5px;margin-top:2px}
+.conn .cell p{margin:6px 0 0;color:var(--artifact-muted);font-size:13.5px}
+.conn .last{border-bottom:none}
+.conn-take{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.take{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.take b{display:block;font-size:15px;margin-bottom:4px}
+.take span{font-size:14px;color:var(--artifact-muted)}
+/* tokenomics */
+.tok-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+.panel{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px}
+.panel h3{margin:0 0 4px;font-size:19px}
+.panel .sub{margin:0 0 18px;font-size:14px;color:var(--artifact-muted)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets button{font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--artifact-line-strong);background:var(--artifact-surface);color:var(--artifact-ink);cursor:pointer}
+.presets button:hover{border-color:var(--artifact-gold)}
+.presets button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.meters{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.meter{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;font-size:14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.meter input[type=checkbox]{accent-color:var(--artifact-gold-mark);width:16px;height:16px}
+.meter .rate{font-variant-numeric:tabular-nums;color:var(--artifact-muted);font-size:13px;white-space:nowrap}
+.meter.off{opacity:.55}
+.slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px}
+.slider-row input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--artifact-gold-mark)}
+.slider-row .val{font-variant-numeric:tabular-nums;font-weight:650}
+.slider-row small{grid-column:1 / -1;color:var(--artifact-faint);font-size:12.5px;margin-top:-2px}
+.stackbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--artifact-line);margin:18px 0 8px}
+.stackbar span{display:block;height:100%;transition:width .35s ease}
+.seg1{background:var(--artifact-slate)}
+.seg2{background:color-mix(in srgb,var(--artifact-slate) 60%,var(--artifact-surface))}
+.seg3{background:var(--artifact-gold-mark)}
+.seg4{background:var(--artifact-warn)}
+.seg-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--artifact-muted)}
+.seg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.res{border:1px solid var(--artifact-line);border-radius:12px;padding:14px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.res .l{font-size:12px;color:var(--artifact-muted);letter-spacing:.04em}
+.res .v{font-size:26px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.res .n{font-size:12.5px;color:var(--artifact-faint);margin-top:2px}
+.res.hl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.res.hl .l,.res.hl .n{color:var(--artifact-gold-ink)}
+.callout{margin-top:14px;font-size:13.5px;color:var(--artifact-muted);padding:12px 14px;border-radius:10px;background:var(--artifact-bg);border:1px solid var(--artifact-line)}
+.callout b{color:var(--artifact-ink)}
+.bigstat{display:flex;align-items:baseline;gap:12px;margin:6px 0 2px}
+.bigstat .num{font-size:56px;font-weight:760;letter-spacing:-.04em;line-height:1;color:var(--artifact-gold)}
+.bigstat .lab{font-size:15px;color:var(--artifact-muted)}
+.bars{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+.bar-row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;font-size:13.5px}
+.bar-track{height:30px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden;position:relative}
+.bar-fill{height:100%;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;width:0;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar-fill.g{background:var(--artifact-gold-mark);color:#1A1300}
+.bar-fill.c{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mini{border:1px solid var(--artifact-line);border-radius:12px;padding:12px 14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.mini .v{font-size:22px;font-weight:720;letter-spacing:-.02em}
+.mini .l{font-size:12.5px;color:var(--artifact-muted)}
+.why{margin-top:22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.why div{border-top:1px solid var(--artifact-line-strong);padding-top:12px}
+.why b{display:block;font-size:15px;margin-bottom:4px}
+.why span{font-size:13.5px;color:var(--artifact-muted)}
+/* together */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:6px}
+.step{position:relative;padding:18px 18px 18px 0}
+.step .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--artifact-ink);color:var(--artifact-bg)}
+.step .line{position:absolute;top:33px;left:38px;right:8px;height:1px;background:var(--artifact-line-strong)}
+.step:last-child .line{display:none}
+.step h4{margin:14px 0 4px;font-size:16px}
+.step p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.together-note{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* questions */
+.qs{counter-reset:q;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.q{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px 18px 18px 58px;position:relative}
+.q::before{counter-increment:q;content:counter(q,decimal-leading-zero);position:absolute;left:18px;top:18px;font-weight:750;color:var(--artifact-gold);font-size:15px}
+.q b{display:block;font-size:15.5px;margin-bottom:4px}
+.q span{font-size:14px;color:var(--artifact-muted)}
+/* cta */
+.cta{background:var(--artifact-ink);color:var(--artifact-bg);border-radius:20px;padding:40px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:center}
+.cta h2{color:var(--artifact-bg)}
+.cta p{color:color-mix(in srgb,var(--artifact-bg) 72%,var(--artifact-ink));margin:0 0 8px}
+.cta ul{margin:12px 0 0;padding-left:18px;color:color-mix(in srgb,var(--artifact-bg) 80%,var(--artifact-ink));font-size:15px}
+.contact{background:color-mix(in srgb,var(--artifact-bg) 8%,var(--artifact-ink));color:var(--artifact-bg);border:1px solid color-mix(in srgb,var(--artifact-bg) 18%,var(--artifact-ink));border-radius:14px;padding:22px}
+.contact .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-gold-mark);font-weight:700}
+.contact .nm{font-size:22px;font-weight:700;margin:6px 0 2px}
+.contact a{color:var(--artifact-bg)}
+footer{padding:40px 0 70px;font-size:12.5px;color:var(--artifact-faint);border-top:1px solid var(--artifact-line)}
+footer p{margin:0 0 10px;max-width:900px}
+footer a{color:var(--artifact-muted)}
+/* motion */
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.bar-fill,.stackbar span{transition:none}html{scroll-behavior:auto}}
+@media screen and (max-width:900px){
+  .hero-split,.arch,.tok-grid,.cta,.together-note,.qs{grid-template-columns:1fr}
+  .overlap,.conn-take{grid-template-columns:1fr}
+  .sec-head{grid-template-columns:1fr;gap:6px}
+  .why{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .step .line{display:none}
+  .conn{grid-template-columns:1fr}
+  .conn .h.hide-sm{display:none}
+  .results{grid-template-columns:1fr 1fr}
+}
+@media print{
+  @page{size:auto !important}
+  body{margin:0;padding:.4in .6in;background:#fff;color:#16161A;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wrap{max-width:100% !important;width:100% !important;padding:0}
+  .topnav{display:none !important}
+  section,.header{break-inside:avoid;margin-bottom:20px !important;padding:28px 0}
+  [class*="card"],.panel,.stack,.q,.ov{break-inside:avoid;box-shadow:none !important;border:1px solid rgba(0,0,0,.1)}
+  .tablewrap{overflow:visible !important}
+  table{min-width:0}
+  .reveal{opacity:1 !important;transform:none !important}
+  *,*::before,*::after{animation:none !important;transition:none !important}
+  .presets,button,[role="button"],.interactive-only{display:none !important}
+  .cta{background:#16161A !important;color:#fff !important}
+}
+
+/* v2 additions */
+.score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:40px}
+.score a{display:flex;flex-direction:column;gap:8px;text-decoration:none;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px;box-shadow:var(--artifact-shadow);transition:border-color .2s ease,transform .2s ease}
+.score a:hover{border-color:var(--artifact-gold);transform:translateY(-2px)}
+.score .n{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--artifact-gold)}
+.score .t{font-size:16.5px;font-weight:700;line-height:1.25}
+.score .d{font-size:13.5px;color:var(--artifact-muted)}
+.diffs{display:flex;flex-direction:column;gap:12px}
+.diff-row{display:grid;grid-template-columns:220px 1fr 1fr;gap:0;border:1px solid var(--artifact-line);border-radius:14px;overflow:hidden;background:var(--artifact-surface)}
+.diff-row > div{padding:18px 20px;color:var(--artifact-ink)}
+.diff-row .lbl{font-weight:700;font-size:16px;border-right:1px solid var(--artifact-line)}
+.diff-row .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);margin-bottom:4px}
+.diff-row .ms{color:var(--artifact-muted);font-size:14.5px;border-right:1px solid var(--artifact-line)}
+.diff-row .gl{font-size:14.5px;background:color-mix(in srgb,var(--artifact-gold-mark) 7%,var(--artifact-surface))}
+.diff-row .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.diff-row .ms .who{color:var(--artifact-slate)}
+.diff-row .gl .who{color:var(--artifact-gold)}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.model-cloud{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.model-cloud .chip{font-size:13px;padding:6px 11px}
+.model-cloud.ms .chip{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink);border-color:transparent}
+.model-cloud.gl .chip{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.model-cloud .chip.more{background:var(--artifact-bg);color:var(--artifact-muted);border:1px dashed var(--artifact-line-strong)}
+.ctrl-list{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.ctrl-list li{display:grid;grid-template-columns:20px 1fr;gap:10px;font-size:14.5px;color:var(--artifact-ink)}
+.ctrl-list li::before{content:"✓";color:var(--artifact-gold);font-weight:700}
+.ctrl-list.ms li::before{content:"–";color:var(--artifact-slate)}
+.ctrl-list li span{color:var(--artifact-muted)}
+.gov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.gov .card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.gov .card .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold)}
+.gov .card h4{margin:8px 0 8px;font-size:17px}
+.gov .card p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.gov .card .vs{margin-top:12px;padding-top:10px;border-top:1px dashed var(--artifact-line-strong);font-size:13px;color:var(--artifact-muted)}
+.gov .card .vs b{color:var(--artifact-slate-ink)}
+.lanes{display:flex;flex-direction:column;gap:18px}
+.lane{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:20px 22px}
+.lane-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lane-head h3{margin:0;font-size:18px}
+.lane-head span{font-size:13.5px;color:var(--artifact-muted)}
+.steps{display:grid;gap:8px}
+.steps.s6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.steps.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{border-radius:10px;padding:12px;font-size:13.5px;line-height:1.35;position:relative}
+.lane.ms .st{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.lane.gl .st{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.st b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+.lane .loop{margin-top:10px;font-size:13px;color:var(--artifact-muted)}
+.proof{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.proof .p{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.proof .v{font-size:34px;font-weight:760;letter-spacing:-.03em;line-height:1}
+.proof .l{font-size:13.5px;color:var(--artifact-muted);margin-top:6px}
+@media screen and (max-width:900px){
+  .score{grid-template-columns:1fr 1fr}
+  .diff-row{grid-template-columns:1fr}
+  .diff-row .lbl,.diff-row .ms{border-right:none;border-bottom:1px solid var(--artifact-line)}
+  .models,.gov{grid-template-columns:1fr}
+  .steps.s6,.steps.s3{grid-template-columns:1fr 1fr}
+  .proof{grid-template-columns:1fr 1fr}
+}
+/* v3 build-it-yourself */
+.score{grid-template-columns:repeat(3,minmax(0,1fr))}
+.diy{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+.builder{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.builder-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.builder-top h3{margin:0;font-size:18px}
+.btn{font:inherit;font-size:13.5px;font-weight:650;padding:8px 14px;border-radius:999px;border:1px solid var(--artifact-ink);background:var(--artifact-ink);color:var(--artifact-bg);cursor:pointer}
+.btn:hover{opacity:.9}
+.prompt{border:1px solid var(--artifact-line-strong);border-radius:12px;padding:14px 16px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:15px;min-height:96px;line-height:1.5}
+.prompt .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint);margin-bottom:6px}
+.caret{display:inline-block;width:2px;height:1em;background:var(--artifact-gold-mark);vertical-align:-2px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bsteps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bsteps li{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:start;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);font-size:14px;opacity:0;transform:translateY(6px);transition:opacity .3s ease,transform .3s ease}
+.bsteps li.on{opacity:1;transform:none}
+.bsteps .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);padding-top:2px}
+.bsteps .d span{display:block;font-size:12.5px;color:var(--artifact-muted);margin-top:2px}
+.bstatus{margin-top:12px;font-size:13px;color:var(--artifact-muted);min-height:20px}
+.bstatus b{color:var(--artifact-good)}
+.runas{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.runas h3{margin:0 0 4px;font-size:18px}
+.runas .sub{margin:0 0 14px;font-size:14px;color:var(--artifact-muted)}
+.seg{display:inline-flex;border:1px solid var(--artifact-line-strong);border-radius:999px;padding:3px;gap:3px;margin-bottom:14px;background:var(--artifact-bg)}
+.seg button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:none;background:transparent;color:var(--artifact-muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg)}
+.srcs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.srcs li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px;transition:opacity .3s ease}
+.srcs li small{display:block;color:var(--artifact-faint);font-size:12px}
+.srcs .ok{font-size:12px;font-weight:650;color:var(--artifact-good);background:var(--artifact-good-soft);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs .no{font-size:12px;font-weight:650;color:var(--artifact-muted);background:var(--artifact-surface);border:1px solid var(--artifact-line-strong);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs li.locked{opacity:.55}
+.runas .note{margin-top:12px;font-size:13px;color:var(--artifact-muted)}
+.runas .note b{color:var(--artifact-ink)}
+.triad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.triad .col{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.triad .col.mid{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.triad .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.triad .col.mid .k{color:var(--artifact-gold-ink)}
+.triad h4{margin:6px 0 10px;font-size:17px}
+.triad ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:flex;flex-direction:column;gap:6px}
+.triad .col.mid ul{color:var(--artifact-gold-ink)}
+.maker{margin-top:16px;border:1px dashed var(--artifact-line-strong);border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:200px 1fr;gap:16px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.maker .lbl{font-weight:700;font-size:15px}
+.maker .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-slate);margin-bottom:4px}
+.maker ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+@media (prefers-reduced-motion:reduce){.bsteps li{opacity:1;transform:none;transition:none}.caret{animation:none}}
+@media screen and (max-width:900px){.score{grid-template-columns:1fr 1fr}.diy,.triad{grid-template-columns:1fr}.maker{grid-template-columns:1fr}.maker ul{grid-template-columns:1fr}}
+@media print{.bsteps li{opacity:1 !important;transform:none !important}.caret{display:none}}
+
+/* v4 interactive + full-width title */
+.topnav .progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--artifact-gold-mark);transition:width .1s linear}
+.topnav{position:sticky}
+.hero{padding-top:56px}
+.hero-full{padding:0 28px;width:100%}
+h1.fit{white-space:nowrap;font-size:10vw;line-height:.92;letter-spacing:-.045em;margin:18px 0 0;display:block;width:max-content;max-width:none}
+.title-rule{height:4px;margin:22px 0 34px;background:var(--artifact-line);border-radius:4px;overflow:hidden}
+.title-rule span{display:block;height:100%;width:100%;background:var(--artifact-gold-mark);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.title-rule.in span{transform:scaleX(1)}
+.k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-gold)}
+/* picker */
+.picker{margin-top:28px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.picker h3,.router h3,.fresh h3{margin:4px 0 4px;font-size:21px;letter-spacing:-.01em}
+.picker p,.router-head p,.fresh .router-head p{margin:0;color:var(--artifact-muted);font-size:14.5px}
+.jobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.jobs button{font:inherit;font-size:14px;line-height:1.35;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--artifact-line-strong);background:var(--artifact-bg);color:var(--artifact-ink);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.jobs button:hover{border-color:var(--artifact-gold)}
+.jobs button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.verdict-panel{border-radius:14px;border:1px solid var(--artifact-line);padding:18px 20px;background:var(--artifact-bg);color:var(--artifact-ink);transition:opacity .25s ease}
+.verdict-panel.swap{opacity:.2}
+.vp-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.vp-badge{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+.vp-badge.gl{background:var(--artifact-gold-mark);color:#1A1300}
+.vp-badge.ms{background:var(--artifact-slate);color:#fff}
+.vp-badge.both{background:var(--artifact-ink);color:var(--artifact-bg)}
+.vp-title{font-weight:700;font-size:17px}
+.vp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vp-col{border-radius:10px;padding:12px 14px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.vp-col .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.vp-col.gl .who{color:var(--artifact-gold)}
+.vp-col.ms .who{color:var(--artifact-slate)}
+.vp-col p{margin:0;font-size:14px;color:var(--artifact-muted)}
+/* router */
+.router,.fresh{margin-top:20px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.router-head{margin-bottom:16px}
+.router-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}
+.router-ctrl{display:flex;flex-direction:column;gap:8px}
+.models-ref{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.mr{display:grid;grid-template-columns:120px 1fr 52px 72px;gap:10px;align-items:center;font-size:13px;color:var(--artifact-ink)}
+.mr-track{height:8px;border-radius:999px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.mr-track i{display:block;height:100%;background:var(--artifact-slate)}
+.mr b{font-variant-numeric:tabular-nums;text-align:right}
+.mr em{font-style:normal;color:var(--artifact-faint);font-size:12px}
+.router-out{border-radius:14px;background:var(--artifact-bg);border:1px solid var(--artifact-line);padding:20px;color:var(--artifact-ink)}
+.ro-row{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:14px;font-size:13.5px}
+.ro-row b{font-size:20px;font-variant-numeric:tabular-nums}
+.ro-track{height:26px;border-radius:8px;background:var(--artifact-surface);border:1px solid var(--artifact-line);overflow:hidden}
+.ro-fill{height:100%;transition:width .35s ease}
+.ro-fill.c{background:var(--artifact-slate-soft)}
+.ro-fill.g{background:var(--artifact-gold-mark)}
+.ro-save{display:flex;align-items:baseline;gap:10px;margin-top:6px;color:var(--artifact-muted);font-size:14px}
+.ro-save .num{font-size:48px;font-weight:760;letter-spacing:-.04em;color:var(--artifact-gold);line-height:1}
+.ro-month{margin-top:10px;font-size:14px;color:var(--artifact-muted)}
+.ro-month b{color:var(--artifact-ink)}
+.fine{margin:14px 0 0;font-size:12.5px;color:var(--artifact-faint)}
+/* freshness */
+.clock-row{display:grid;grid-template-columns:130px 1fr;gap:16px;align-items:center;margin-bottom:16px}
+.clock{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock-row input{width:100%;accent-color:var(--artifact-gold-mark)}
+.fr-lane{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;align-items:center;margin-bottom:10px;font-size:14px}
+.fr-name{font-weight:650;display:flex;align-items:center;gap:8px}
+.fr-track{position:relative;height:22px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.fr-window{position:absolute;top:0;bottom:0;left:57.14%;width:28.57%;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--artifact-warn) 18%,transparent) 0 6px,transparent 6px 12px)}
+.fr-fill{position:absolute;top:0;bottom:0;left:0;transition:width .25s ease}
+.fr-fill.g{background:var(--artifact-gold-mark)}
+.fr-fill.c{background:color-mix(in srgb,var(--artifact-slate) 45%,transparent)}
+.fr-state{font-size:13px;font-weight:650;padding:4px 10px;border-radius:999px;background:var(--artifact-warn-soft);color:var(--artifact-warn);justify-self:start}
+.fr-state.ok{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.fr-state.maybe{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.fr-axis{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;font-size:12px;color:var(--artifact-faint)}
+.fr-axis{display:flex;justify-content:space-between;margin-left:214px;margin-right:234px}
+/* questions */
+.qs-bar{display:flex;justify-content:flex-end;margin:-10px 0 12px}
+.btn.ghost{background:transparent;color:var(--artifact-ink);border-color:var(--artifact-line-strong)}
+button.q{font:inherit;text-align:left;cursor:pointer;display:block;width:100%;transition:border-color .2s ease}
+button.q:hover{border-color:var(--artifact-gold)}
+button.q b,button.q span{display:block}
+button.q .ans{display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .4s ease,opacity .3s ease,margin .3s ease;margin-top:0;font-size:14px;color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);border-radius:10px;padding:0 12px}
+button.q .ans em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+button.q[aria-expanded="true"] .ans{max-height:240px;opacity:1;margin-top:12px;padding:10px 12px}
+button.q .hint{margin-top:10px;font-size:12px;font-weight:650;color:var(--artifact-gold)}
+button.q[aria-expanded="true"] .hint{display:none}
+@media (prefers-reduced-motion:reduce){.title-rule span{transition:none}.ro-fill,.fr-fill,button.q .ans,.verdict-panel{transition:none}}
+@media screen and (max-width:900px){.jobs{grid-template-columns:1fr}.vp-cols,.router-grid{grid-template-columns:1fr}.fr-lane{grid-template-columns:1fr}.fr-axis{margin:0}.clock-row{grid-template-columns:1fr}.mr{grid-template-columns:100px 1fr 46px}.mr em{display:none}}
+@media print{.title-rule span{transform:none}button.q .ans{max-height:none;opacity:1;margin-top:12px;padding:10px 12px}button.q .hint{display:none}.qs-bar{display:none}button.q{display:block !important}}
+</style>
+<style>
+:root{--glean-blue:#343CED;--glean-blue-on-ink:#8C94F7}
+html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
+.glean-word{color:var(--glean-blue) !important;font-weight:inherit}
+.cta .glean-word,.contact .glean-word{color:var(--glean-blue-on-ink) !important}
+.vp-badge.gl .glean-word{color:#343CED !important}
+#tokbars .bar-fill.g{white-space:nowrap;overflow:visible;gap:5px;flex-wrap:nowrap}
+#tokbars .bar-fill.g,#tokbars .bar-fill.g .glean-word{color:var(--glean-blue) !important}
+#tokbars .bar-fill.g{position:relative}
+#tokbars .bar-out{position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;color:var(--glean-blue) !important}
+@media print{.glean-word{color:#343CED !important}}
+.conn .cell p b{color:var(--artifact-ink);font-weight:650}
+</style>
+<style>@page { size: auto !important; }</style>
+</head>
+<body>
+<nav class="topnav" data-glean-id="topnav" aria-label="Page sections">
+  <div class="wrap">
+    <div class="brand">Stryker <span class="x">×</span> <span class="glean-word">Glean</span></div>
+    <div class="navlinks" id="navlinks">
+      <a href="#differences">Five differences</a>
+      <a href="#tokenomics">Tokenomics</a>
+      <a href="#models">Models</a>
+      <a href="#connectors">Connectors</a>
+      <a href="#governance">Governance</a>
+      <a href="#build">Build it yourself</a>
+      <a href="#adoption">Adoption</a>
+      <a href="#together">Better together</a>
+      <a href="#next">Next step</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" data-glean-id="hero">
+  <div class="hero-full">
+    <div class="eyebrow" data-glean-id="hero-eyebrow">For Stryker IT · <span class="glean-word">Glean</span> and Microsoft Copilot Studio</div>
+    <h1 class="fit" id="fit-title" data-glean-id="hero-title">Not the same <span class="soft">AI</span></h1>
+    <div class="title-rule" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="wrap">
+    <p class="lede" data-glean-id="hero-lede">Copilot Studio is a <strong>toolkit</strong> your makers use to build agents, one use case at a time. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
+    <div class="score" data-glean-id="hero-scoreboard">
+      <a href="#tokenomics" data-glean-id="score-cost"><span class="n">01</span><span class="t">Cost you can cap</span><span class="d">Per-user and per-team spend limits, instead of stacking credit meters</span></a>
+      <a href="#models" data-glean-id="score-models"><span class="n">02</span><span class="t">Model choice</span><span class="d">35+ models, auto-routed, instead of one vendor's roadmap</span></a>
+      <a href="#connectors" data-glean-id="score-connectors"><span class="n">03</span><span class="t">Windchill, natively</span><span class="d">A native index, instead of a partner add-on</span></a>
+      <a href="#governance" data-glean-id="score-governance"><span class="n">04</span><span class="t">One set of guardrails</span><span class="d">Govern Copilot, Claude, Cursor and <span class="glean-word">Glean</span> from one place</span></a>
+      <a href="#adoption" data-glean-id="score-adoption"><span class="n">05</span><span class="t">Day-one adoption</span><span class="d">A product people use daily, not a backlog of builds</span></a>
+      <a href="#build" data-glean-id="score-build"><span class="n">06</span><span class="t">Build it yourself</span><span class="d">Employees build agents in plain English and stay within their own permissions</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 01 DIFFERENCES -->
+<section id="differences" data-glean-id="section-differences">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 · At a glance</div>
+      <div>
+        <h2 data-glean-id="differences-title">Six differences that decide it</h2>
+        <p>Both build agents and both support MCP, so they can sound interchangeable. These six differences are what IT, Security, Finance and employees will actually feel.</p>
+      </div>
+    </div>
+    <div class="diffs reveal">
+      <div class="diff-row" data-glean-id="diff-cost"><div class="lbl"><small>Cost</small>How spend behaves</div><div class="ms"><span class="who">Copilot Studio</span>Copilot Credits are pooled across the tenant and metered per feature. Several charges stack within one answer. Pack prices rise 25% on Jan 1, 2027.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Per-user platform plus model usage. Admins set monthly limits by organization, team, user and agent, and <span class="glean-word">Glean</span> routes each task to a cost-effective model.</div></div>
+      <div class="diff-row" data-glean-id="diff-models"><div class="lbl"><small>Models</small>Who picks the LLM</div><div class="ms"><span class="who">Copilot Studio</span>Microsoft-provided models. Bring-your-own models run through Azure AI Foundry and are billed separately.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>35+ open and frontier models from multiple providers. <span class="glean-word">Glean</span> auto-routes by task, and admins decide which teams can use premium models.</div></div>
+      <div class="diff-row" data-glean-id="diff-connectors"><div class="lbl"><small>Connectors</small>Stryker's engineering systems</div><div class="ms"><span class="who">Copilot Studio</span>Strong in Microsoft 365. Jira needs an admin-configured Copilot connector. Windchill has no Microsoft-built connector.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>275+ connectors, including native Windchill, Jira and Confluence (Cloud and Data Center) and Azure DevOps, all permission-aware.</div></div>
+      <div class="diff-row" data-glean-id="diff-governance"><div class="lbl"><small>Governance</small>What it covers</div><div class="ms"><span class="who">Copilot Studio</span>Power Platform admin controls and data policies, covering agents built in Copilot Studio.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span><span class="glean-word">Glean</span> Protect covers oversharing and agent permissions. Protect+ adds prompt-injection guardrails. The MCP Gateway governs tool calls from Copilot, Claude, Cursor and more.</div></div>
+      <div class="diff-row" data-glean-id="diff-adoption"><div class="lbl"><small>Adoption</small>Who it's for on day one</div><div class="ms"><span class="who">Copilot Studio</span>Makers and developers. End users get value as each agent is designed, built and published.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Every employee. Search and Assistant work as soon as sources connect, and teams build agents in plain language.</div></div>
+      <div class="diff-row" data-glean-id="diff-selfserve"><div class="lbl"><small>Self-service</small>Who can build an agent</div><div class="ms"><span class="who">Copilot Studio</span>Makers need an admin-assigned Copilot Studio license or Author role and access to a Power Platform environment. Co-authors need a Dataverse security role.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Any employee IT allows, which is the default setting. Agents are built in plain English and run with the permissions of whoever runs them.</div></div>
+    </div>
+    <div class="picker reveal" data-glean-id="job-picker">
+      <div class="picker-head">
+        <div><div class="k">Try it</div><h3>Which tool fits this job?</h3><p>Pick a real Stryker job. Some belong to Copilot Studio, and that's fine.</p></div>
+      </div>
+      <div class="jobs" role="group" aria-label="Stryker jobs" id="jobs">
+        <button type="button" data-job="gate" aria-pressed="true">Find what's blocking a gate review across Jira, Windchill and Confluence</button>
+        <button type="button" data-job="assistant" aria-pressed="false">Give every Instruments PM an AI assistant next month</button>
+        <button type="button" data-job="shadow" aria-pressed="false">Replace personal ChatGPT and Cursor accounts with governed AI</button>
+        <button type="button" data-job="flow" aria-pressed="false">Automate an approval flow in Teams and Power Automate</button>
+        <button type="button" data-job="web" aria-pressed="false">Launch a customer-facing chatbot on a public website</button>
+        <button type="button" data-job="both" aria-pressed="false">Give an existing Copilot Studio agent Windchill and Jira answers</button>
+      </div>
+      <div class="verdict-panel" id="job-out" aria-live="polite">
+        <div class="vp-top"><span class="vp-badge" id="job-badge"><span class="glean-word">Glean</span></span><span class="vp-title" id="job-title"></span></div>
+        <div class="vp-cols">
+          <div class="vp-col gl"><span class="who"><span class="glean-word">Glean</span></span><p id="job-gl"></p></div>
+          <div class="vp-col ms"><span class="who">Copilot Studio</span><p id="job-ms"></p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 TOKENOMICS -->
+<section id="tokenomics" data-glean-id="section-tokenomics">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 · Cost you can cap</div>
+      <div>
+        <h2 data-glean-id="tokenomics-title">Two very different meters</h2>
+        <p>Copilot Studio bills each feature an agent uses, and those charges stack within one answer. <span class="glean-word">Glean</span>'s cost depends on how few tokens it needs, which model it routes to and the limits you set. Build a turn below to see how the credits add up.</p>
+      </div>
+    </div>
+    <div class="tok-grid reveal">
+      <div class="panel" data-glean-id="credit-calculator">
+        <h3><span class="dot ms"></span> Copilot Studio credit calculator</h3>
+        <p class="sub">Uses Microsoft's published Copilot Credits rates. Choose a scenario, then adjust.</p>
+        <div class="presets" role="group" aria-label="Scenario presets">
+          <button type="button" data-preset="faq" aria-pressed="false">Scripted FAQ</button>
+          <button type="button" data-preset="grounded" aria-pressed="false">Grounded answer</button>
+          <button type="button" data-preset="pmo" aria-pressed="true">PMO status agent</button>
+          <button type="button" data-preset="reason" aria-pressed="false">Reasoning agent</button>
+        </div>
+        <div class="meters">
+          <label class="meter" id="m-classic"><input type="checkbox" id="c-classic"><span>Classic (scripted) answer</span><span class="rate">1 credit</span></label>
+          <label class="meter" id="m-gen"><input type="checkbox" id="c-gen"><span>Generative answer</span><span class="rate">2 credits</span></label>
+          <label class="meter" id="m-graph"><input type="checkbox" id="c-graph"><span>Tenant graph grounding (Microsoft 365 data)</span><span class="rate">+10 credits</span></label>
+          <div class="slider-row"><span>Agent actions per turn <span style="color:var(--artifact-faint)">(5 credits each)</span></span><span class="val" id="v-actions">3</span><input type="range" id="r-actions" min="0" max="10" step="1" value="3" aria-label="Agent actions per turn"><small>For example, query Jira, query Azure DevOps, then call a Windchill connector</small></div>
+          <div class="slider-row"><span>Reasoning-model tokens billed <span style="color:var(--artifact-faint)">(10 credits per 1K)</span></span><span class="val" id="v-tokens">0</span><input type="range" id="r-tokens" min="0" max="50000" step="1000" value="0" aria-label="Reasoning tokens per turn"><small>Premium reasoning models add a token charge on top of the feature rate</small></div>
+          <div class="slider-row"><span>Agent turns per month</span><span class="val" id="v-volume">100,000</span><input type="range" id="r-volume" min="5000" max="500000" step="5000" value="100000" aria-label="Turns per month"></div>
+        </div>
+        <div class="stackbar" aria-hidden="true"><span class="seg1" id="s1"></span><span class="seg2" id="s2"></span><span class="seg3" id="s3"></span><span class="seg4" id="s4"></span></div>
+        <div class="seg-legend"><span><i class="seg1"></i>Answer</span><span><i class="seg2"></i>Graph grounding</span><span><i class="seg3"></i>Agent actions</span><span><i class="seg4"></i>Reasoning tokens</span></div>
+        <div class="results" data-skip-annotation>
+          <div class="res"><div class="l">Credits per turn</div><div class="v" id="o-credits">27</div><div class="n" id="o-turncost">$0.27 per turn</div></div>
+          <div class="res"><div class="l">Credits per month</div><div class="v" id="o-monthly">2.7M</div><div class="n" id="o-packs">108 packs of 25,000</div></div>
+          <div class="res hl"><div class="l">Monthly cost from Jan 2027</div><div class="v" id="o-2027">$27,000</div><div class="n" id="o-2026">$21,600 at 2026 pack price</div></div>
+        </div>
+        <div class="callout"><b>Two details matter for a January 2027 pilot.</b> On January 1, 2027, a 25,000-credit pack goes from $200 to $250 per month. That makes prepaid credits cost $0.01 each, the same as pay-as-you-go. Unused credits don't roll over. Employee use by people with a Microsoft 365 Copilot license ($30 per user per month) carries no extra credit charge.</div>
+      </div>
+
+      <div class="panel" data-glean-id="glean-token-efficiency">
+        <h3><span class="dot gl"></span> <span class="glean-word">Glean</span>'s token efficiency</h3>
+        <p class="sub">Benchmark over 180+ enterprise tasks: <span class="glean-word">Glean</span> Assistant with auto-routing vs. Claude Cowork on Claude Sonnet 5</p>
+        <div class="bigstat"><span class="num">−81%</span><span class="lab">token cost per task</span></div>
+        <div class="bars" id="tokbars">
+          <div class="bar-row"><span>Tokens per task</span><div class="bar-track"><div class="bar-fill g" data-w="29.5"><span class="glean-word">Glean</span><span class="bar-out">1.3M</span></div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Claude Cowork · 4.4M</div></div></div>
+          <div class="bar-row"><span>Cost per task</span><div class="bar-track"><div class="bar-fill g" data-w="19.5"><span class="glean-word">Glean</span> · $0.58</div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Claude Cowork · $2.98</div></div></div>
+        </div>
+        <div class="minis">
+          <div class="mini"><div class="v">78%</div><div class="l">of graded tasks where <span class="glean-word">Glean</span>'s answer was preferred</div></div>
+          <div class="mini"><div class="v">70%</div><div class="l">fewer tokens used per task</div></div>
+          <div class="mini"><div class="v">Pooled</div><div class="l">team budgets, alongside per-user limits</div></div>
+          <div class="mini"><div class="v">CSV</div><div class="l">usage export by department, user, model and agent for chargeback</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="why reveal" data-glean-id="token-why">
+      <div><b>Limits that hold</b><span>Monthly limits by organization, team, user or agent can alert or block, so spend has a clear ceiling.</span></div>
+      <div><b>Auto-routing</b><span>Simple tasks go to efficient models, and only hard tasks go to frontier models.</span></div>
+      <div><b>An Economy policy</b><span>Admins can prioritize token-efficient models for chosen groups.</span></div>
+      <div><b>Visibility by team</b><span>See which departments, models and agents drive spend before the invoice arrives.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 MODELS -->
+<section id="models" data-glean-id="section-models">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 · Model choice</div>
+      <div>
+        <h2 data-glean-id="models-title">Who chooses the model, and who pays for it?</h2>
+        <p>The best model for a task changes every quarter. <span class="glean-word">Glean</span>'s own testing found that the most expensive model on its cost-quality curve cost 36 times more than the cheapest for a 22% gain in quality. Being able to choose a model per task is a cost lever, not a preference.</p>
+      </div>
+    </div>
+    <div class="models reveal">
+      <div class="panel" data-glean-id="models-ms">
+        <h3><span class="dot ms"></span> Copilot Studio</h3>
+        <p class="sub">Model access runs through Microsoft</p>
+        <div class="model-cloud ms"><span class="chip">Microsoft-provided models</span><span class="chip">Azure AI Foundry (BYO)</span></div>
+        <ul class="ctrl-list ms">
+          <li><div>Standard models are included in credit rates. <span>Premium reasoning models add 10 credits per 1,000 tokens.</span></div></li>
+          <li><div>Bring-your-own models through Azure AI Foundry <span>are billed separately on Azure.</span></div></li>
+          <li><div>Model options follow Microsoft's catalog <span>and roadmap.</span></div></li>
+        </ul>
+      </div>
+      <div class="panel" data-glean-id="models-glean">
+        <h3><span class="dot gl"></span> <span class="glean-word">Glean</span></h3>
+        <p class="sub">Model-agnostic by design, with 35+ open and frontier models</p>
+        <div class="model-cloud gl"><span class="chip">OpenAI</span><span class="chip">Anthropic</span><span class="chip">Google Gemini</span><span class="chip">Open models</span><span class="chip more">+ new releases as they ship</span></div>
+        <ul class="ctrl-list">
+          <li><div>Auto-routing matches each task to a model and reasoning level, <span>so users don't need to be model experts.</span></div></li>
+          <li><div>Admins can hide premium models from pickers <span>while still letting Auto use them when a task needs it.</span></div></li>
+          <li><div>Different teams can get different model access, <span>based on their work and budget.</span></div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="router reveal" data-glean-id="routing-explorer">
+      <div class="router-head"><div class="k">Try it</div><h3>What auto-routing does to the bill</h3><p>Set Stryker's mix of tasks and compare sending everything to a frontier model with routing each task to the model it needs.</p></div>
+      <div class="router-grid">
+        <div class="router-ctrl">
+          <div class="slider-row"><span>Quick lookups <span style="color:var(--artifact-faint)">→ GPT-5.6 Luna</span></span><span class="val" id="rt-q-v">45%</span><input type="range" id="rt-q" min="0" max="100" step="5" value="45" aria-label="Share of quick lookups"></div>
+          <div class="slider-row"><span>Everyday drafting and analysis <span style="color:var(--artifact-faint)">→ Gemini 3.7 Flash</span></span><span class="val" id="rt-e-v">40%</span><input type="range" id="rt-e" min="0" max="100" step="5" value="40" aria-label="Share of everyday tasks"></div>
+          <div class="slider-row"><span>Hard reasoning <span style="color:var(--artifact-faint)">→ Claude Opus 5</span></span><span class="val" id="rt-h-v">15%</span><input type="range" id="rt-h" min="0" max="100" step="5" value="15" aria-label="Share of hard reasoning tasks"><small>The three shares always add up to 100%</small></div>
+          <div class="models-ref">
+            <div class="mr"><span>GPT-5.6 Luna</span><div class="mr-track"><i style="width:2.8%"></i></div><b>$0.08</b><em>Quality 55</em></div>
+            <div class="mr"><span>Gemini 3.7 Flash</span><div class="mr-track"><i style="width:16%"></i></div><b>$0.47</b><em>Quality 61</em></div>
+            <div class="mr"><span>Kimi K3</span><div class="mr-track"><i style="width:30.4%"></i></div><b>$0.90</b><em>Quality 63</em></div>
+            <div class="mr"><span>Claude Opus 5</span><div class="mr-track"><i style="width:100%"></i></div><b>$2.96</b><em>Quality 67</em></div>
+          </div>
+        </div>
+        <div class="router-out">
+          <div class="ro-row"><span>Always the frontier model</span><div class="ro-track"><div class="ro-fill c" id="rt-bar-f" style="width:100%"></div></div><b id="rt-f">$2.96</b></div>
+          <div class="ro-row"><span>Auto-routed by task</span><div class="ro-track"><div class="ro-fill g" id="rt-bar-a"></div></div><b id="rt-a">$0.67</b></div>
+          <div class="ro-save"><span class="num" id="rt-save">77%</span><span>lower average model cost per task</span></div>
+          <div class="ro-month">At 100,000 tasks a month, that's <b id="rt-m-a">$67K</b> instead of <b id="rt-m-f">$296K</b>.</div>
+        </div>
+      </div>
+      <p class="fine">This is illustrative. It uses average cost per task from <span class="glean-word">Glean</span>'s analysis of 1,000 enterprise tasks across 37 model configurations. <span class="glean-word">Glean</span>'s auto-routing chooses per task and may pick other models.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 CONNECTORS -->
+<section id="connectors" data-glean-id="section-connectors">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 · Connectors</div>
+      <div>
+        <h2 data-glean-id="connectors-title">Mapped to Stryker's systems</h2>
+        <p>These are the systems Stryker Instruments teams told us they work across. Connector counts matter less than how each of these specific systems connects.</p>
+      </div>
+    </div>
+    <div class="conn-legend reveal">
+      <span class="pill native">Native · indexed</span>
+      <span class="pill setup">Available · extra setup</span>
+      <span class="pill partner">Partner or MCP add-on</span>
+      <span class="pill custom">Custom build · validate</span>
+    </div>
+    <div class="conn reveal" data-glean-id="connector-matrix">
+      <div class="h">System</div><div class="h hide-sm">Copilot Studio</div><div class="h hide-sm"><span class="glean-word">Glean</span></div>
+
+      <div class="sys" data-glean-id="conn-sharepoint">SharePoint &amp; OneDrive<small>Documents, sites, libraries</small></div>
+      <div class="cell"><span class="pill native">Native knowledge</span><p>Up to 1,000 files and 50 folders per uploaded source, with sync every four to six hours. OneDrive files labeled Confidential or Highly Confidential aren't indexed.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexed plus real-time search, scoped to each user's SharePoint permissions.</p></div>
+
+      <div class="sys" data-glean-id="conn-teams">Teams &amp; Outlook<small>Chats, channels, email</small></div>
+      <div class="cell"><span class="pill native">Native via Graph</span><p>Uses tenant graph grounding, which adds 10 Copilot Credits per message.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Teams conversations and files plus Outlook mail, permission-aware.</p></div>
+
+      <div class="sys" data-glean-id="conn-jira">Jira<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Copilot connector</span><p>An admin configures it in the Microsoft 365 admin center, which indexes Jira into Microsoft Graph before agents can use it.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Atlassian Cloud and Jira Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-confluence">Confluence<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Cloud knowledge source</span><p>Confluence Cloud only, selected by space. Uses published pages only and syncs every four to six hours. Other deployments need a Copilot connector.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Confluence Cloud and Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-ado">Azure DevOps<small>Wikis, work items, repos</small></div>
+      <div class="cell"><span class="pill setup">Advanced knowledge source</span><p>Wiki and work-item sources, or a Copilot connector.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Wikis, work items, boards, source files, commits and pull requests. Permissions map through Microsoft Entra ID.</p></div>
+
+      <div class="sys" data-glean-id="conn-windchill">PTC Windchill<small>PLM · engineering documents</small></div>
+      <div class="cell"><span class="pill partner">Partner / MCP</span><p>No Microsoft-built connector is listed. Connecting it takes a partner MCP add-on, PTC's MCP server or a custom connector, which makes live calls rather than indexing.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexes Windchill documents and honors Windchill access controls. On-premises instances connect through a proxy or VPN.</p></div>
+
+      <div class="sys" data-glean-id="conn-msproject">Microsoft Project<small>Schedules, plans</small></div>
+      <div class="cell"><span class="pill custom">Validate in scoping</span><p>Depends on where plans live: Dataverse, SharePoint or files.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Validated in Scoping</span><p>Project files in SharePoint or OneDrive are indexed. Other sources go through the Indexing API.</p></div>
+
+      <div class="sys" data-glean-id="conn-testlab">Test lab systems<small>Internal / proprietary</small></div>
+      <div class="cell"><span class="pill custom">Custom connector</span><p>Custom Copilot connector or Power Platform connector.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Custom Connector Options</span><p>Indexing API, custom connector or MCP.</p></div>
+
+      <div class="sys last" data-glean-id="conn-buildtime">Connector Build &amp; Update Time</div>
+      <div class="cell last" data-glean-id="conn-buildtime-ms"><span class="pill setup">Manual/Code &amp; Security Process</span><p><b>Build:</b> Weeks/Month</p><p><b>Updates &amp; Monitoring:</b> Manual/Bot Mgmt</p></div>
+      <div class="cell last" data-glean-id="conn-buildtime-glean"><span class="pill native">Hours or Days</span><p>+200 Native, Custom w/in Hours or Days</p><p><b>Updates:</b> Automatic</p></div>
+    </div>
+    <div class="conn-take reveal">
+      <div class="take" data-glean-id="conn-take-1"><b>Windchill is the tiebreaker</b><span>For Instruments R&amp;D, the PLM system is where answers live. <span class="glean-word">Glean</span> indexes it natively. Copilot Studio needs an add-on.</span></div>
+      <div class="take" data-glean-id="conn-take-2"><b>Built once, reused</b><span>In <span class="glean-word">Glean</span>, one connector serves every team and agent. In Copilot Studio, knowledge is selected agent by agent, with up to 500 objects per agent.</span></div>
+      <div class="take" data-glean-id="conn-take-3"><b>Custom systems join the same index</b><span>Test lab tools connect through <span class="glean-word">Glean</span>'s Indexing API, so they're searchable alongside everything else.</span></div>
+    </div>
+    <div class="fresh reveal" data-glean-id="freshness-clock">
+      <div class="router-head"><div class="k">Try it</div><h3>A gate decision is updated at 9:00 a.m. When can AI cite it?</h3><p>Drag the clock through the day.</p></div>
+      <div class="clock-row"><span class="clock" id="fr-time">9:30 a.m.</span><input type="range" id="fr-t" min="0" max="420" step="15" value="30" aria-label="Time of day"></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot gl"></span> <span class="glean-word">Glean</span></span><div class="fr-track"><div class="fr-fill g" id="fr-g"></div></div><span class="fr-state ok" id="fr-gs">Citing the new version</span></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot ms"></span> Copilot Studio knowledge</span><div class="fr-track"><div class="fr-window" aria-hidden="true"></div><div class="fr-fill c" id="fr-c"></div></div><span class="fr-state" id="fr-cs">Still citing the old version</span></div>
+      <div class="fr-axis"><span>9 a.m.</span><span>11 a.m.</span><span>1 p.m.</span><span>3 p.m.</span><span>4 p.m.</span></div>
+      <p class="fine"><span class="glean-word">Glean</span> syncs changes from source systems in real time. In Copilot Studio, SharePoint, OneDrive and Confluence knowledge syncs every four to six hours. The shaded band is that 1 p.m. to 3 p.m. window.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 GOVERNANCE -->
+<section id="governance" data-glean-id="section-governance">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 · Governance &amp; security</div>
+      <div>
+        <h2 data-glean-id="governance-title">One set of guardrails, every AI tool</h2>
+        <p>After March, Stryker IT wants fewer unvetted tools, not more. Copilot Studio governs the agents built in Copilot Studio. <span class="glean-word">Glean</span> governs <span class="glean-word">Glean</span>, and it also puts guardrails on Copilot, Claude, ChatGPT and Cursor when they call <span class="glean-word">Glean</span>.</p>
+      </div>
+    </div>
+    <div class="gov reveal">
+      <div class="card" data-glean-id="gov-oversharing"><div class="k">Data</div><h4>Catch oversharing before AI does</h4><p><span class="glean-word">Glean</span> Protect detects overshared or externally exposed sensitive content and fixes it before it appears in search or agent answers. Out-of-the-box policies start working right away.</p><div class="vs"><b>Why it matters:</b> it protects BD, M&amp;A and regulatory content across all 16 divisions.</div></div>
+      <div class="card" data-glean-id="gov-guardrails"><div class="k">AI security</div><h4>Runtime guardrails on every call</h4><p><span class="glean-word">Glean</span> Protect+ blocks prompt injection, jailbreak attempts, malicious code and toxic content across Assistant, agents and external tool calls.</p><div class="vs"><b>Copilot Studio:</b> security is managed through Microsoft's admin and Purview stack, for Microsoft surfaces.</div></div>
+      <div class="card" data-glean-id="gov-gateway"><div class="k">Shadow AI</div><h4>Govern the tools people already use</h4><p>The <span class="glean-word">Glean</span> MCP Gateway exposes 2,000+ governed tools to Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint. Permissions, policy and audit apply to every call.</p><div class="vs"><b>Why it matters:</b> it gives teams a sanctioned way to stop using personal ChatGPT and Cursor accounts.</div></div>
+      <div class="card" data-glean-id="gov-agents"><div class="k">Agents</div><h4>Agents can't exceed the user</h4><p>Agents follow each user's permissions, so they see only the data and take only the actions that user already has. Admins control who can create, edit and share agents.</p><div class="vs"><b>Copilot Studio:</b> permissions vary by connection path, including user sign-in, connector ACLs and connection identity.</div></div>
+      <div class="card" data-glean-id="gov-spend"><div class="k">Spend</div><h4>Limits by organization, team, user and agent</h4><p>Choose alert-only or enforced limits, pooled team budgets and approvals for limit increases, with usage visible by department, model and agent.</p><div class="vs"><b>Copilot Studio:</b> credits are a monthly tenant pool, and overage spills into pay-as-you-go.</div></div>
+      <div class="card" data-glean-id="gov-hosting"><div class="k">Deployment</div><h4>Your cloud, if you want it</h4><p><span class="glean-word">Glean</span> runs as SaaS or in Stryker's own AWS or GCP environment. Single sign-on and mirrored source permissions mean IT doesn't manage new access lists.</p><div class="vs"><b>Copilot Studio:</b> runs in the Microsoft cloud.</div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- 06 BUILD IT YOURSELF -->
+<section id="build" data-glean-id="section-build">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 · Build it yourself</div>
+      <div>
+        <h2 data-glean-id="build-title">Your agent, your permissions, no IT ticket</h2>
+        <p>Any employee can describe a workflow in plain English, and <span class="glean-word">Glean</span> builds the agent for them. By default the agent runs with the permissions of whoever runs it, so it can only see what that person can already see. IT sets the guardrails once, and after that nobody files a ticket per agent.</p>
+      </div>
+    </div>
+    <div class="diy reveal">
+      <div class="builder" data-glean-id="build-demo">
+        <div class="builder-top"><h3><span class="dot gl"></span> An Instruments PM builds an agent</h3><button type="button" class="btn" id="b-play">▶ Play</button></div>
+        <div class="prompt" aria-live="polite"><span class="who">Described in plain English</span><span id="b-text"></span><span class="caret" id="b-caret"></span></div>
+        <ol class="bsteps" id="b-steps">
+          <li><span class="k">Trigger</span><span class="d">Every Monday, 8:00 a.m.<span>Personal schedule. No admin setup needed.</span></span></li>
+          <li><span class="k">Step 1</span><span class="d">Search Jira for Instruments NPI items updated in the last 7 days<span>Uses the PM's own Jira access</span></span></li>
+          <li><span class="k">Step 2</span><span class="d">Find Windchill documents that changed for the same programs<span>Honors Windchill access controls</span></span></li>
+          <li><span class="k">Step 3</span><span class="d">Check them against the gate checklist in Confluence and flag blockers<span><span class="glean-word">Glean</span> picks the model for this reasoning step</span></span></li>
+          <li><span class="k">Step 4</span><span class="d">Write a one-page summary, cite every source, and send it to me<span>Share it later with the PMO, a department or an IdP group</span></span></li>
+        </ol>
+        <div class="bstatus" id="b-status"></div>
+      </div>
+      <div class="runas" data-glean-id="build-runas">
+        <h3>Same agent, different person</h3>
+        <p class="sub">Run the PM's agent as someone else and watch what it can reach.</p>
+        <div class="seg" role="group" aria-label="Run as">
+          <button type="button" data-as="pm" aria-pressed="true">Run as Instruments PM</button>
+          <button type="button" data-as="bd" aria-pressed="false">Run as BD director</button>
+        </div>
+        <ul class="srcs" id="ra-list">
+          <li data-pm="1" data-bd="1"><div>Jira · NPI program board<small>Shared across the PMO</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="1"><div>Windchill · released design documents<small>Engineering access group</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="0"><div>Confluence · gate review checklist<small>Instruments PMO space</small></div><span class="ok">Included</span></li>
+          <li data-pm="0" data-bd="1"><div>SharePoint · acquisition diligence folder<small>Restricted to BD &amp; M&amp;A</small></div><span class="no">No access</span></li>
+        </ul>
+        <div class="note" id="ra-note"><b>The PM's run never sees the diligence folder.</b> The agent didn't need special rules for that, because it inherits each user's existing permissions.</div>
+      </div>
+    </div>
+    <div class="triad reveal" data-glean-id="build-triad">
+      <div class="col" data-glean-id="build-it-once"><div class="k">IT sets once</div><h4>Guardrails, not tickets</h4><ul><li>Who can create and publish agents (on for all employees by default)</li><li>Which tools and actions agents can use</li><li>The widest audience an agent can be shared with</li><li>Optional review before changes to shared agents go live</li><li>Monthly spend limits by team, user or agent</li></ul></div>
+      <div class="col mid" data-glean-id="build-individuals"><div class="k">Employees do on their own</div><h4>Build, run, share</h4><ul><li>Describe a goal in Auto mode, or lay out exact steps in a workflow</li><li>Start from a template and refine it in plain English</li><li>Run on demand, on a personal schedule or when content changes</li><li>Share with teammates, a department or an IdP group</li><li>Invite editors to help build</li></ul></div>
+      <div class="col" data-glean-id="build-enforced"><div class="k">Enforced on every run</div><h4>Security that travels with the user</h4><ul><li>Agents run with the current user's permissions by default</li><li>The same rules apply in Slack and through the API</li><li>Agent access policies can only narrow access, never widen it</li><li>Permission changes in source systems sync automatically</li><li>Protect+ guardrails block prompt injection and unsafe tool use</li></ul></div>
+    </div>
+    <div class="maker reveal" data-glean-id="build-copilot-maker">
+      <div class="lbl"><small>For comparison</small>What a Copilot Studio maker needs first</div>
+      <ul>
+        <li>An admin-assigned Copilot Studio license, which requires a tenant credit pack, or the Author role through a security group</li>
+        <li>Access to a Power Platform environment</li>
+        <li>The Environment Maker Dataverse role for every co-author</li>
+        <li>Admin approval to list the agent org-wide in Teams</li>
+        <li>Connector and channel choices that pass the tenant's data policies</li>
+        <li>For users of shared agents, their own connections for some connectors</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+<!-- 07 ADOPTION -->
+<section id="adoption" data-glean-id="section-adoption">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 · Day-one adoption</div>
+      <div>
+        <h2 data-glean-id="adoption-title">A build backlog vs. a product people open every day</h2>
+        <p>With Copilot Studio, every use case is a project. With <span class="glean-word">Glean</span>, every employee gets search and an assistant as soon as sources connect, and teams add agents from there.</p>
+      </div>
+    </div>
+    <div class="lanes reveal">
+      <div class="lane ms" data-glean-id="lane-ms">
+        <div class="lane-head"><h3><span class="dot ms"></span> Copilot Studio · repeated for each agent</h3><span>Value arrives one build at a time</span></div>
+        <div class="steps s6">
+          <div class="st"><b>1</b>Scope the use case</div>
+          <div class="st"><b>2</b>Pick knowledge (≤500 objects)</div>
+          <div class="st"><b>3</b>Configure auth and connectors</div>
+          <div class="st"><b>4</b>Design topics and actions</div>
+          <div class="st"><b>5</b>Publish to Teams or SharePoint</div>
+          <div class="st"><b>6</b>Monitor credit burn</div>
+        </div>
+        <div class="loop">↻ Agent 2, agent 3 and agent 10 each repeat steps 1–6.</div>
+      </div>
+      <div class="lane gl" data-glean-id="lane-glean">
+        <div class="lane-head"><h3><span class="dot gl"></span> <span class="glean-word">Glean</span> · set up once</h3><span>Every employee sees value as soon as sources connect</span></div>
+        <div class="steps s3">
+          <div class="st"><b>Weeks 1–2</b>Connect sources with SSO and permissions</div>
+          <div class="st"><b>Day one for users</b>Everyone searches and asks across systems</div>
+          <div class="st"><b>Ongoing</b>Teams build agents in plain language, governed from one console</div>
+        </div>
+        <div class="loop">→ New agents reuse the connectors and guardrails already in place.</div>
+      </div>
+    </div>
+    <div class="proof reveal" data-glean-id="adoption-proof">
+      <div class="p"><div class="v" data-count="140" data-suffix="K">140K</div><div class="l">GM users, from 0 to company-wide in 90 days</div></div>
+      <div class="p"><div class="v">80–90%</div><div class="l">weekly active use at GM</div></div>
+      <div class="p"><div class="v" data-count="6" data-suffix="">6</div><div class="l">average queries per user per day across <span class="glean-word">Glean</span> customers</div></div>
+      <div class="p"><div class="v" data-count="40" data-suffix="%">40%</div><div class="l">DAU/MAU across <span class="glean-word">Glean</span> customers, vs. 10–20% for typical SaaS</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 TOGETHER -->
+<section id="together" data-glean-id="section-together">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 · Better together</div>
+      <div>
+        <h2 data-glean-id="together-title">Already standardizing on Microsoft? Keep Copilot Studio.</h2>
+        <p><span class="glean-word">Glean</span> doesn't have to replace Copilot Studio. A Copilot Studio agent can call <span class="glean-word">Glean</span> as a tool and pick up <span class="glean-word">Glean</span>'s connectors, permissions and model routing without rebuilding them.</p>
+      </div>
+    </div>
+    <div class="flow reveal" data-glean-id="together-flow">
+      <div class="step"><div class="n">1</div><div class="line"></div><h4>Turn on <span class="glean-word">Glean</span> MCP</h4><p>An admin enables <span class="glean-word">Glean</span>'s OAuth server and MCP server in the <span class="glean-word">Glean</span> Admin console.</p></div>
+      <div class="step"><div class="n">2</div><div class="line"></div><h4>Add the tool</h4><p>In Copilot Studio, go to Tools → Add a tool → Model Context Protocol and select <span class="glean-word">Glean</span>.</p></div>
+      <div class="step"><div class="n">3</div><div class="line"></div><h4>Sign in once</h4><p>Connect with OAuth 2.0. Each user's <span class="glean-word">Glean</span> permissions carry through to the agent.</p></div>
+      <div class="step"><div class="n">4</div><div class="line"></div><h4>Ask across systems</h4><p>The agent calls <span class="glean-word">Glean</span> search, chat and document reading automatically when a question needs them.</p></div>
+    </div>
+    <div class="together-note reveal">
+      <div class="ov" data-glean-id="together-ms"><div class="k">Copilot Studio keeps</div><h4>Microsoft-native workflows</h4><p>Power Automate flows, Dataverse apps and agents that run inside Teams, Outlook and SharePoint.</p></div>
+      <div class="ov diff" data-glean-id="together-glean"><div class="k"><span class="glean-word">Glean</span> adds</div><h4>Reach, model choice and guardrails</h4><p>Windchill, Jira, Confluence and Azure DevOps, plus spend limits and Protect+ guardrails on every call.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 QUESTIONS -->
+<section id="questions" data-glean-id="section-questions">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">09 · Pressure test</div>
+      <div>
+        <h2 data-glean-id="questions-title">Six questions to settle "they're the same"</h2>
+        <p>Ask both vendors the same questions about Stryker's own systems.</p>
+      </div>
+    </div>
+    <div class="qs-bar reveal"><button type="button" class="btn ghost" id="qs-all">Reveal all of <span class="glean-word">Glean</span>'s answers</button></div>
+    <div class="qs reveal">
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-budget"><b>What's the cost per answer after January 1, 2027, and can we cap it by team?</b><span>Include stacked meters, reasoning tokens and any bring-your-own-model or Power Automate charges.</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Monthly limits by organization, team, user and agent, either alert-only or enforced, plus pooled team budgets. There are no stacked feature meters.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-models"><b>Who decides which model answers?</b><span>Can Stryker choose models, route by task and limit premium models by group?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Stryker decides. 35+ models are auto-routed by task, and admins can hide premium models or apply an Economy policy to any group.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-windchill"><b>How does Windchill content get in, and who maintains it?</b><span>Native index, partner add-on or custom build? Which team supports it over time?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Through a native <span class="glean-word">Glean</span> connector that indexes Windchill documents and honors Windchill access controls. <span class="glean-word">Glean</span> builds and maintains it.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-shadow"><b>How does this reduce shadow AI?</b><span>Does it govern only its own agents, or also the ChatGPT, Claude and Cursor use already happening?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>The <span class="glean-word">Glean</span> MCP Gateway governs tool calls from Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint, with Protect+ guardrails on every call.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-fresh"><b>How quickly does a permission change take effect?</b><span>If an M&amp;A or BD folder is locked down at 9 a.m., when does AI stop showing it?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em><span class="glean-word">Glean</span> syncs permission changes from the source in real time and checks them on every search, Assistant answer and agent run.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-self-serve"><b>Can a PM build and share an agent this afternoon without filing a ticket?</b><span>And will that agent see only what each person running it is allowed to see?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Yes, when agent creation is on, which is the default. The agent runs with each person's own permissions.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- 09 NEXT -->
+<section id="next" data-glean-id="section-next">
+  <div class="wrap">
+    <div class="cta reveal" data-glean-id="cta">
+      <div>
+        <div class="eyebrow" style="color:var(--artifact-gold-mark)">Proposed next step</div>
+        <h2 data-glean-id="cta-title">Same questions. Both platforms. Measured.</h2>
+        <p>Run a short side-by-side on real Instruments PMO questions, and let the results decide.</p>
+        <ul>
+          <li>3–5 questions that span Jira, Confluence, SharePoint and Windchill</li>
+          <li>Score correctness, cited sources, permissions and time to answer</li>
+          <li>Compare actual cost per answer and the spend controls each platform offers</li>
+        </ul>
+      </div>
+      <div class="contact" data-glean-id="cta-contact">
+        <div class="k">Start the conversation</div>
+        <div class="nm">Kelli McIvor</div>
+        <div>Strategic Account Executive, <span class="glean-word">Glean</span></div>
+        <div style="margin-top:10px"><a href="mailto:kelli.mcivor@glean.com">kelli.mcivor@glean.com</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer data-glean-id="footer">
+  <div class="wrap">
+    <p><b>Notes and sources.</b> Prepared by <span class="glean-word">Glean</span> for Stryker, December 2026. Copilot Studio rates, limits and pack pricing come from Microsoft's public documentation: <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/requirements-messages-management" target="_blank" rel="noopener">Billing rates and management</a> (updated Nov 24, 2026), the <a href="https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/bade/documents/products-and-services/en-us/ai/MicrosoftCopilotStudioLicensingGuide.pdf" target="_blank" rel="noopener">Copilot Studio Licensing Guide</a>, <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/requirements-quotas" target="_blank" rel="noopener">Quotas and limits</a>, <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/knowledge-unstructured-data" target="_blank" rel="noopener">Unstructured data as a knowledge source</a> and the <a href="https://learn.microsoft.com/en-us/microsoft-365/copilot/connectors/connectors-gallery" target="_blank" rel="noopener">Copilot connectors gallery</a>. Microsoft pricing and features change often, so confirm current terms with your Microsoft account team.</p>
+    <p>The calculator uses illustrative scenarios built from Microsoft's published per-feature rates. It isn't a Stryker forecast or a quote. Actual usage depends on agent design, models and licensing. <span class="glean-word">Glean</span>'s token and model figures come from <span class="glean-word">Glean</span>'s <a href="https://www.glean.com/blog/go-glean-cowork" target="_blank" rel="noopener">August 2026 internal benchmark</a> against Claude Cowork on Claude Sonnet 5 across 180+ synthetic enterprise tasks, plus a separate cost-quality analysis of 37 model configurations. Results vary by workload and model mix. Governance and spend-control details come from <span class="glean-word">Glean</span>'s documentation on <a href="https://docs.glean.com/administration/management/usage/set-usage-limits-and-alerts" target="_blank" rel="noopener">usage limits</a>, <a href="https://docs.glean.com/administration/protect/overview" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Protect</a> the <a href="https://docs.glean.com/administration/platform/mcp/mcp-gateway" target="_blank" rel="noopener">MCP Gateway</a>, <a href="https://docs.glean.com/agents/concepts/sharing-permissions" target="_blank" rel="noopener">agent sharing and permissions</a> and <a href="https://docs.glean.com/administration/managing-agents/agent-access" target="_blank" rel="noopener">agent access</a>. Copilot Studio maker requirements come from Microsoft’s <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/billing-licensing" target="_blank" rel="noopener">licensing</a> and <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/admin-share-bots" target="_blank" rel="noopener">sharing</a> documentation. The builder demo and run-as example use illustrative sample data. Adoption figures are customer-reported or <span class="glean-word">Glean</span> platform averages.</p>
+    <p>No Stryker logo or Stryker data is used. System names reflect what Stryker teams described in discussions. Final connector scope is confirmed during technical review.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reveal on scroll
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) { els.forEach(function(e){e.classList.add('in');}); }
+  else {
+    var io = new IntersectionObserver(function(entries){ entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target);} }); }, {threshold:.12});
+    els.forEach(function(e){ io.observe(e); });
+  }
+  // Token bars
+  function fillBars(){ document.querySelectorAll('#tokbars .bar-fill').forEach(function(b){ b.style.width = b.getAttribute('data-w') + '%'; }); }
+  var tb = document.getElementById('tokbars');
+  if (reduce || !('IntersectionObserver' in window)) fillBars();
+  else { var io2 = new IntersectionObserver(function(en){ if(en[0].isIntersecting){ fillBars(); io2.disconnect(); } }, {threshold:.3}); io2.observe(tb); }
+  // Nav active state
+  var links = Array.prototype.slice.call(document.querySelectorAll('#navlinks a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function onScroll(){
+    var y = window.scrollY + 120, idx = -1;
+    secs.forEach(function(s,i){ if(s && s.offsetTop <= y) idx = i; });
+    links.forEach(function(a,i){ a.classList.toggle('active', i===idx); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  // Calculator
+  var $ = function(id){ return document.getElementById(id); };
+  var cClassic=$('c-classic'), cGen=$('c-gen'), cGraph=$('c-graph'), rA=$('r-actions'), rT=$('r-tokens'), rV=$('r-volume');
+  var presets = {
+    faq:{classic:true,gen:false,graph:false,actions:0,tokens:0},
+    grounded:{classic:false,gen:true,graph:true,actions:0,tokens:0},
+    pmo:{classic:false,gen:true,graph:true,actions:3,tokens:0},
+    reason:{classic:false,gen:true,graph:true,actions:3,tokens:15000}
+  };
+  function fmtMoney(n){ return '$' + (n>=100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)); }
+  function fmtCredits(n){ if(n>=1e6) return (n/1e6).toFixed(n>=1e7?0:1)+'M'; if(n>=1e3) return (n/1e3).toFixed(n>=1e5?0:1)+'K'; return String(n); }
+  function calc(){
+    if (cClassic.checked && cGen.checked) { cClassic.checked = false; }
+    var ans = (cClassic.checked?1:0) + (cGen.checked?2:0);
+    var graph = cGraph.checked?10:0;
+    var act = parseInt(rA.value,10)*5;
+    var tok = Math.round(parseInt(rT.value,10)/1000*10);
+    var per = ans+graph+act+tok;
+    var vol = parseInt(rV.value,10);
+    var monthly = per*vol;
+    var packs = Math.ceil(monthly/25000);
+    $('v-actions').textContent = rA.value;
+    $('v-tokens').textContent = parseInt(rT.value,10).toLocaleString('en-US');
+    $('v-volume').textContent = vol.toLocaleString('en-US');
+    $('o-credits').textContent = per.toLocaleString('en-US');
+    $('o-turncost').textContent = fmtMoney(per*0.01) + ' per turn at $0.01/credit';
+    $('o-monthly').textContent = fmtCredits(monthly);
+    $('o-packs').textContent = packs.toLocaleString('en-US') + ' pack' + (packs===1?'':'s') + ' of 25,000';
+    $('o-2027').textContent = fmtMoney(packs*250);
+    $('o-2026').textContent = fmtMoney(packs*200) + ' at the 2026 pack price ($200)';
+    var tot = per||1;
+    $('s1').style.width=(ans/tot*100)+'%'; $('s2').style.width=(graph/tot*100)+'%'; $('s3').style.width=(act/tot*100)+'%'; $('s4').style.width=(tok/tot*100)+'%';
+    [['m-classic',cClassic],['m-gen',cGen],['m-graph',cGraph]].forEach(function(p){ $(p[0]).classList.toggle('off', !p[1].checked); });
+  }
+  function applyPreset(k){
+    var p = presets[k]; cClassic.checked=p.classic; cGen.checked=p.gen; cGraph.checked=p.graph; rA.value=p.actions; rT.value=p.tokens;
+    document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-preset')===k ? 'true':'false'); });
+    calc();
+  }
+  document.querySelectorAll('.presets button').forEach(function(b){ b.addEventListener('click', function(){ applyPreset(b.getAttribute('data-preset')); }); });
+  cClassic.addEventListener('change', function(){ if(cClassic.checked) cGen.checked=false; clearPreset(); calc(); });
+  cGen.addEventListener('change', function(){ if(cGen.checked) cClassic.checked=false; clearPreset(); calc(); });
+  [cGraph].forEach(function(e){ e.addEventListener('change', function(){ clearPreset(); calc(); }); });
+  [rA,rT].forEach(function(e){ e.addEventListener('input', function(){ clearPreset(); calc(); }); });
+  rV.addEventListener('input', calc);
+  function clearPreset(){ document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed','false'); }); }
+  applyPreset('pmo');
+
+  window.gleanArtifact = window.gleanArtifact || {};
+  window.gleanArtifact.revealElement = function(id){
+    var el = document.querySelector('[data-glean-id="'+id+'"]');
+    if (!el) return Promise.resolve();
+    var r = el.closest('.reveal') || (el.classList.contains('reveal') ? el : null);
+    if (r) r.classList.add('in');
+    el.querySelectorAll('.reveal').forEach(function(x){ x.classList.add('in'); });
+    if (el.querySelector('#tokbars') || el.id==='tokbars' || el.closest('[data-glean-id="glean-token-efficiency"]')) fillBars();
+    return Promise.resolve();
+  };
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var text = "Every Monday at 8, check Jira and Windchill for Instruments NPI items that changed last week, flag anything blocking the next gate review, and send me a summary with sources.";
+  var tEl = document.getElementById('b-text'), steps = document.querySelectorAll('#b-steps li'), status = document.getElementById('b-status'), btn = document.getElementById('b-play'), caret = document.getElementById('b-caret');
+  var timers = [];
+  function clear(){ timers.forEach(clearTimeout); timers = []; }
+  function showAll(){ tEl.textContent = text; steps.forEach(function(li){ li.classList.add('on'); }); status.innerHTML = '<b>✓ Agent ready</b> · built in plain English, with no IT ticket'; caret.style.display='none'; btn.textContent = '↻ Replay'; }
+  function play(){
+    clear(); tEl.textContent = ''; status.textContent = ''; caret.style.display='inline-block';
+    steps.forEach(function(li){ li.classList.remove('on'); });
+    if (reduce) { showAll(); return; }
+    btn.textContent = '■ Playing';
+    var i = 0;
+    (function type(){ if (i <= text.length) { tEl.textContent = text.slice(0, i); i += 2; timers.push(setTimeout(type, 18)); } else {
+      status.textContent = 'Glean is drafting the steps…';
+      steps.forEach(function(li, k){ timers.push(setTimeout(function(){ li.classList.add('on'); }, 350 + k*380)); });
+      timers.push(setTimeout(showAll, 350 + steps.length*380 + 200));
+    } })();
+  }
+  btn.addEventListener('click', play);
+  showAll();
+  var started = false;
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(en){ if (en[0].isIntersecting && !started) { started = true; play(); io.disconnect(); } }, {threshold:.5});
+    io.observe(document.querySelector('[data-glean-id="build-demo"]'));
+  }
+  var notes = {
+    pm: '<b>The PM\u2019s run never sees the diligence folder.</b> The agent didn\u2019t need special rules for that, because it inherits each user\u2019s existing permissions.',
+    bd: '<b>The BD director sees diligence files but not the PMO checklist.</b> Same agent, same steps. Each run follows the permissions of the person running it.'
+  };
+  function setAs(who){
+    document.querySelectorAll('.seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-as')===who ? 'true' : 'false'); });
+    document.querySelectorAll('#ra-list li').forEach(function(li){
+      var ok = li.getAttribute('data-'+who) === '1', pill = li.querySelector('span:last-child');
+      li.classList.toggle('locked', !ok); pill.className = ok ? 'ok' : 'no'; pill.textContent = ok ? 'Included' : 'No access';
+    });
+    document.getElementById('ra-note').innerHTML = notes[who];
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){ b.addEventListener('click', function(){ setAs(b.getAttribute('data-as')); }); });
+  setAs('pm');
+  window.addEventListener('beforeprint', showAll);
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* Full-width title fit */
+  var title = $('fit-title');
+  function fit(){
+    if (!title) return;
+    title.style.fontSize = '100px';
+    var w = title.scrollWidth, avail = title.parentElement.clientWidth;
+    if (w > 0) title.style.fontSize = Math.max(28, Math.min(360, 100 * avail / w)) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  var rule = document.querySelector('.title-rule');
+  if (rule) { if (reduce) rule.classList.add('in'); else setTimeout(function(){ rule.classList.add('in'); }, 120); }
+
+  /* Reading progress */
+  var nav = document.querySelector('.topnav');
+  if (nav) {
+    var bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden','true'); nav.appendChild(bar);
+    var onP = function(){ var h = document.documentElement.scrollHeight - window.innerHeight; bar.style.width = (h > 0 ? Math.min(100, window.scrollY / h * 100) : 0) + '%'; };
+    window.addEventListener('scroll', onP, {passive:true}); onP();
+  }
+
+  /* Job picker */
+  var jobs = {
+    gate: {v:'gl', t:'Glean leads', h:'One answer across Jira, Windchill and Confluence',
+      gl:'Native connectors for all three, including Windchill, with each user\u2019s permissions enforced. A PM can ask today or schedule it as a weekly agent.',
+      ms:'Jira needs an admin-configured Copilot connector, and Windchill needs a partner or custom add-on. Knowledge is then wired into each agent.'},
+    assistant: {v:'gl', t:'Glean leads', h:'Value in week one, not after a build backlog',
+      gl:'Search and Assistant work as soon as sources connect. PMs can build their own agents within their permissions.',
+      ms:'A toolkit for makers. Each use case is designed, built, licensed and published as its own agent.'},
+    shadow: {v:'gl', t:'Glean leads', h:'Govern the AI tools people already use',
+      gl:'The MCP Gateway gives Copilot, Claude, ChatGPT, Cursor and Gemini a governed endpoint. Protect+ guardrails and spend limits apply to every call.',
+      ms:'Governs agents built in Copilot Studio. It doesn\u2019t extend controls to non-Microsoft AI tools.'},
+    flow: {v:'ms', t:'Copilot Studio leads', h:'Microsoft-native process automation',
+      gl:'Glean can supply the knowledge and answers an approval needs. A Copilot Studio agent calls Glean over MCP.',
+      ms:'A natural fit. Power Automate flows, Dataverse and Teams channels are built in.'},
+    web: {v:'ms', t:'Copilot Studio leads', h:'External, customer-facing channels',
+      gl:'Glean is built for employees working with internal knowledge, not public website chat.',
+      ms:'Publishes to custom websites and other external channels through Direct Line.'},
+    both: {v:'both', t:'Better together', h:'Keep the Copilot Studio agent, and add Glean as a tool',
+      gl:'Glean\u2019s MCP server gives the agent permission-aware search, chat and document reading across Windchill, Jira and Confluence.',
+      ms:'The agent stays in Copilot Studio. Add Glean under Tools \u2192 Model Context Protocol and sign in with OAuth.'}
+  };
+  var out = $('job-out');
+  function setJob(k, animate){
+    var j = jobs[k]; if (!j) return;
+    document.querySelectorAll('#jobs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-job') === k ? 'true' : 'false'); });
+    var apply = function(){
+      var b = $('job-badge'); b.textContent = j.t; b.className = 'vp-badge ' + j.v;
+      $('job-title').textContent = j.h; $('job-gl').textContent = j.gl; $('job-ms').textContent = j.ms;
+      out.classList.remove('swap');
+    };
+    if (animate && !reduce) { out.classList.add('swap'); setTimeout(apply, 160); } else apply();
+  }
+  document.querySelectorAll('#jobs button').forEach(function(b){ b.addEventListener('click', function(){ setJob(b.getAttribute('data-job'), true); }); });
+  setJob('gate', false);
+
+  /* Routing explorer */
+  var C = {q:0.0819, e:0.4748, h:2.9605};
+  var rq = $('rt-q'), re = $('rt-e'), rh = $('rt-h');
+  function money(n){ return n >= 1000 ? '$' + Math.round(n/1000).toLocaleString('en-US') + 'K' : '$' + n.toFixed(2); }
+  function balance(changed){
+    var vals = {q:+rq.value, e:+re.value, h:+rh.value};
+    var others = ['q','e','h'].filter(function(x){ return x !== changed; });
+    var rest = 100 - vals[changed], sumO = vals[others[0]] + vals[others[1]];
+    if (sumO === 0) { vals[others[0]] = rest; vals[others[1]] = 0; }
+    else { var a = Math.round(rest * vals[others[0]] / sumO / 5) * 5; vals[others[0]] = a; vals[others[1]] = rest - a; }
+    rq.value = vals.q; re.value = vals.e; rh.value = vals.h;
+  }
+  function route(){
+    var q = +rq.value, e = +re.value, h = +rh.value;
+    $('rt-q-v').textContent = q + '%'; $('rt-e-v').textContent = e + '%'; $('rt-h-v').textContent = h + '%';
+    var auto = (q*C.q + e*C.e + h*C.h)/100, front = C.h;
+    $('rt-a').textContent = money(auto); $('rt-f').textContent = money(front);
+    $('rt-bar-a').style.width = (auto/front*100) + '%';
+    $('rt-save').textContent = Math.round((1 - auto/front)*100) + '%';
+    $('rt-m-a').textContent = money(auto*100000); $('rt-m-f').textContent = money(front*100000);
+  }
+  [['q',rq],['e',re],['h',rh]].forEach(function(p){ p[1].addEventListener('input', function(){ balance(p[0]); route(); }); });
+  route();
+
+  /* Freshness clock */
+  var ft = $('fr-t');
+  function clock(m){ var mins = 9*60 + m, h = Math.floor(mins/60), mm = mins % 60, ap = h >= 12 ? 'p.m.' : 'a.m.', hh = h > 12 ? h - 12 : h; return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap; }
+  function fresh(){
+    var m = +ft.value, pct = m/420*100;
+    $('fr-time').textContent = clock(m);
+    $('fr-g').style.width = pct + '%'; $('fr-c').style.width = pct + '%';
+    var cs = $('fr-cs');
+    if (m < 240) { cs.textContent = 'Still citing the old version'; cs.className = 'fr-state'; }
+    else if (m < 360) { cs.textContent = 'Next sync is due in this window'; cs.className = 'fr-state maybe'; }
+    else { cs.textContent = 'Refreshed by now'; cs.className = 'fr-state ok'; }
+  }
+  ft.addEventListener('input', fresh); fresh();
+
+  /* Pressure-test reveal */
+  var qs = document.querySelectorAll('button.q');
+  qs.forEach(function(b){ b.addEventListener('click', function(){ b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); syncAll(); }); });
+  var all = $('qs-all');
+  function syncAll(){ var open = Array.prototype.every.call(qs, function(b){ return b.getAttribute('aria-expanded') === 'true'; }); all.textContent = open ? 'Hide Glean\u2019s answers' : 'Reveal all of Glean\u2019s answers'; return open; }
+  all.addEventListener('click', function(){ var open = syncAll(); qs.forEach(function(b){ b.setAttribute('aria-expanded', open ? 'false' : 'true'); }); syncAll(); });
+
+  /* Count-up stats */
+  var counters = document.querySelectorAll('[data-count]');
+  function runCount(el){
+    var target = +el.getAttribute('data-count'), suf = el.getAttribute('data-suffix') || '';
+    if (reduce) { el.textContent = target + suf; return; }
+    var t0 = null, dur = 450;
+    function step(ts){ if (!t0) t0 = ts; var p = Math.min(1, (ts - t0)/dur), v = Math.round(target * (1 - Math.pow(1 - p, 3))); el.textContent = v + suf; if (p < 1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function(en){ en.forEach(function(e){ if (e.isIntersecting) { runCount(e.target); io.unobserve(e.target); } }); }, {threshold:.6});
+    counters.forEach(function(c){ io.observe(c); });
+  }
+
+  window.addEventListener('beforeprint', function(){
+    if (rule) rule.classList.add('in');
+    qs.forEach(function(b){ b.setAttribute('aria-expanded','true'); });
+    counters.forEach(function(c){ c.textContent = c.getAttribute('data-count') + (c.getAttribute('data-suffix') || ''); });
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  function wrap(root){
+    if(!root) return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),nodes=[],t;
+    while((t=w.nextNode())){ if(/\bGlean\b/.test(t.nodeValue) && !(t.parentNode.closest && t.parentNode.closest('.glean-word'))) nodes.push(t); }
+    nodes.forEach(function(node){
+      var f=document.createDocumentFragment(); node.nodeValue.split(/(\bGlean\b)/).forEach(function(seg){
+        if(seg==='Glean'){ var sp=document.createElement('span'); sp.className='glean-word'; sp.textContent='Glean'; f.appendChild(sp); }
+        else if(seg) f.appendChild(document.createTextNode(seg));
+      }); node.parentNode.replaceChild(f,node);
+    });
+  }
+  var targets=['job-out','qs-all','b-status','ra-note'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+  targets.forEach(function(el){
+    wrap(el);
+    new MutationObserver(function(){ wrap(el); }).observe(el,{childList:true,subtree:true,characterData:true});
+  });
+})();
+</script>
+</body>
+</html>
