@@ -462,6 +462,9 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
 #tokbars .bar-fill.g{white-space:nowrap;overflow:visible;gap:5px;flex-wrap:nowrap}
 #tokbars .bar-fill.g,#tokbars .bar-fill.g .glean-word{color:var(--glean-blue) !important}
 #tokbars .bar-fill.g{position:relative}
+.tok-bridge{margin:16px 0 4px;padding:12px 14px;border-left:3px solid var(--artifact-gold-mark);background:color-mix(in srgb, var(--artifact-gold-mark) 10%, var(--artifact-surface));color:var(--artifact-ink);font-size:14px;line-height:1.5;border-radius:0 8px 8px 0}
+.tok-bridge b{font-weight:650}
+
 #tokbars .bar-out{position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;color:var(--glean-blue) !important}
 @media print{.glean-word{color:#343CED !important}}
 .conn .cell p b{color:var(--artifact-ink);font-weight:650}
@@ -586,7 +589,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       </div>
 
       <div class="panel" data-glean-id="glean-token-efficiency">
-        <h3><span class="dot gl"></span> <span class="glean-word">Glean</span>'s token efficiency</h3>
+        <h3><span class="dot gl"></span> Token efficiency: why it matters for Copilot/Azure</h3>
         <p class="sub">Benchmark over 180+ enterprise tasks: <span class="glean-word">Glean</span> Assistant with auto-routing vs. Claude Cowork on Claude Sonnet 5</p>
         <div class="bigstat"><span class="num">−81%</span><span class="lab">token cost per task</span></div>
         <div class="bars" id="tokbars">
@@ -595,6 +598,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
           <div class="bar-row"><span>Cost per task</span><div class="bar-track"><div class="bar-fill g" data-w="19.5"><span class="glean-word">Glean</span> · $0.58</div></div></div>
           <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Claude Cowork · $2.98</div></div></div>
         </div>
+        <div class="tok-bridge"><b>Why it applies to Copilot Studio.</b> This benchmark measured an agent that searches each system live through MCP every time it answers. Copilot Studio agents use the same pattern for MCP and connector actions, such as reaching Windchill. There, premium reasoning tokens bill at 10 Copilot Credits per 1,000, and each agent action costs 5 credits, so a token-heavy agent shows up directly in credit burn.</div>
         <div class="minis">
           <div class="mini"><div class="v">78%</div><div class="l">of graded tasks where <span class="glean-word">Glean</span>'s answer was preferred</div></div>
           <div class="mini"><div class="v">70%</div><div class="l">fewer tokens used per task</div></div>
