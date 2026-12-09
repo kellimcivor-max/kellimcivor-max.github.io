@@ -372,7 +372,7 @@ footer a{color:var(--artifact-muted)}
 .topnav{position:sticky}
 .hero{padding-top:56px}
 .hero-full{padding:0 28px;width:100%}
-h1.fit{white-space:nowrap;font-size:10vw;line-height:.92;letter-spacing:-.045em;margin:18px 0 0;display:block;width:max-content;max-width:none}
+h1.fit{white-space:nowrap;font-size:10vw;line-height:.92;letter-spacing:-.045em;margin:18px 0 0;display:block;width:max-content;max-width:100%;padding-right:.06em;overflow:visible}
 .title-rule{height:4px;margin:22px 0 34px;background:var(--artifact-line);border-radius:4px;overflow:hidden}
 .title-rule span{display:block;height:100%;width:100%;background:var(--artifact-gold-mark);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .title-rule.in span{transform:scaleX(1)}
@@ -1102,8 +1102,10 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
   function fit(){
     if (!title) return;
     title.style.fontSize = '100px';
-    var w = title.scrollWidth, avail = title.parentElement.clientWidth;
-    if (w > 0) title.style.fontSize = Math.max(28, Math.min(360, 100 * avail / w)) + 'px';
+    var p = title.parentElement, cs = getComputedStyle(p);
+    var avail = p.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    var w = title.getBoundingClientRect().width;
+    if (w > 0) title.style.fontSize = Math.max(28, Math.min(360, 100 * avail * 0.97 / w)) + 'px';
   }
   fit();
   window.addEventListener('resize', fit);
