@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 
 
-<title>Glean · Glean and AWS Quick, side by side</title>
+<title>Glean · Glean and AWS Quick Enterprise, side by side</title>
 <style>
 :root{
   --artifact-bg:#FBFAF7;
@@ -486,7 +486,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
 <body>
 <nav class="topnav" data-glean-id="topnav" aria-label="Page sections">
   <div class="wrap">
-    <div class="brand"><span class="glean-word">Glean</span> <span class="x">·</span> AWS Quick</div>
+    <div class="brand"><span class="glean-word">Glean</span> <span class="x">·</span> AWS Quick Enterprise</div>
     <div class="navlinks" id="navlinks">
       <a href="#differences">Six differences</a>
       <a href="#tokenomics">Tokenomics</a>
@@ -503,12 +503,12 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
 
 <header class="hero" data-glean-id="hero">
   <div class="hero-full">
-    <div class="eyebrow" data-glean-id="hero-eyebrow">For enterprise IT · <span class="glean-word">Glean</span> and AWS Quick</div>
+    <div class="eyebrow" data-glean-id="hero-eyebrow">For enterprise IT · <span class="glean-word">Glean</span> and AWS Quick Enterprise</div>
     <h1 class="fit" id="fit-title" data-glean-id="hero-title">Not the same <span class="soft">AI</span></h1>
     <div class="title-rule" aria-hidden="true"><span></span></div>
   </div>
   <div class="wrap">
-    <p class="lede" data-glean-id="hero-lede">AWS Quick is a <strong>bundled workspace</strong> built around Quick Sight BI and AWS data, with AI work metered by the agent hour. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
+    <p class="lede" data-glean-id="hero-lede">AWS Quick Enterprise is a <strong>bundled workspace</strong> built around Quick Sight BI and AWS data, at $40 per user with AI work metered by the agent hour. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
     <a class="native-head" href="#connectors" data-glean-id="hero-native-connectors">
       <span class="nh-kicker">Native connectors</span>
       <span class="nh-title">Native connectors to the systems your teams run on, with no custom builds to maintain</span>
@@ -543,7 +543,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       <div class="diff-row" data-glean-id="diff-connectors"><div class="lbl"><small>Connectors</small>Engineering systems</div><div class="ms"><span class="who">AWS Quick</span>Only six sources can be indexed as knowledge bases. Jira, Teams and Outlook are action-only. Windchill and Azure DevOps aren't listed.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>275+ connectors, including native Windchill, Jira and Confluence (Cloud and Data Center) and Azure DevOps, all permission-aware.</div></div>
       <div class="diff-row" data-glean-id="diff-governance"><div class="lbl"><small>Governance</small>What it covers</div><div class="ms"><span class="who">AWS Quick</span>Enterprise Guardrails, custom permissions and limit profiles, covering activity inside Quick.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span><span class="glean-word">Glean</span> Protect covers oversharing and agent permissions. Protect+ adds prompt-injection guardrails. The MCP Gateway governs tool calls from Copilot, Claude, Cursor and more.</div></div>
       <div class="diff-row" data-glean-id="diff-adoption"><div class="lbl"><small>Adoption</small>Who it's for on day one</div><div class="ms"><span class="who">AWS Quick</span>Quick Sight and AWS-centric teams. Cross-system answers wait on admins building knowledge bases one source at a time.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Every employee. Search and Assistant work as soon as sources connect, and teams build agents in plain language.</div></div>
-      <div class="diff-row" data-glean-id="diff-selfserve"><div class="lbl"><small>Self-service</small>Who can build an agent</div><div class="ms"><span class="who">AWS Quick</span>Admins must grant permission to create chat agents. Building Quick Automate workflows requires the $40-per-user Enterprise plan.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Any employee IT allows, which is the default setting. Agents are built in plain English and run with the permissions of whoever runs them.</div></div>
+      <div class="diff-row" data-glean-id="diff-selfserve"><div class="lbl"><small>Self-service</small>Who can build an agent</div><div class="ms"><span class="who">AWS Quick</span>Admins must grant permission to create chat agents, and Enterprise custom permissions can restrict who creates and shares them.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Any employee IT allows, which is the default setting. Agents are built in plain English and run with the permissions of whoever runs them.</div></div>
     </div>
     <div class="picker reveal" data-glean-id="job-picker">
       <div class="picker-head">
@@ -580,8 +580,8 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
     </div>
     <div class="tok-grid reveal">
       <div class="panel" data-glean-id="quick-calculator">
-        <h3><span class="dot ms"></span> AWS Quick agent-hour calculator</h3>
-        <p class="sub">Uses AWS's published plan prices, allowances and overage rates. Choose a scenario, then adjust.</p>
+        <h3><span class="dot ms"></span> AWS Quick Enterprise agent-hour calculator</h3>
+        <p class="sub">Uses AWS's published Enterprise price, allowances and overage rates. Choose a scenario, then adjust.</p>
         <div class="presets" role="group" aria-label="Scenario presets">
           <button type="button" data-preset="light" aria-pressed="false">Light chat</button>
           <button type="button" data-preset="everyday" aria-pressed="false">Everyday assistant</button>
@@ -589,9 +589,8 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
           <button type="button" data-preset="auto" aria-pressed="false">Automation-heavy</button>
         </div>
         <div class="meters">
-          <label class="meter" id="m-ess"><input type="radio" name="qplan" id="p-ess"><span>Essentials <span style="color:var(--artifact-faint)">· 1 agent hour, 1 GB per user</span></span><span class="rate">$3 / user</span></label>
-          <label class="meter" id="m-pro"><input type="radio" name="qplan" id="p-pro"><span>Professional <span style="color:var(--artifact-faint)">· 8 agent hours, 25 GB per user</span></span><span class="rate">$20 / user</span></label>
-          <label class="meter" id="m-ent"><input type="radio" name="qplan" id="p-ent"><span>Enterprise <span style="color:var(--artifact-faint)">· 18 agent hours, 50 GB per user</span></span><span class="rate">$40 / user</span></label>
+          <div class="meter" id="m-ent"><span aria-hidden="true" style="color:var(--artifact-gold-mark);font-weight:800">✓</span><span>Enterprise plan <span style="color:var(--artifact-faint)">· 18 agent hours and 50 GB pooled storage per user</span></span><span class="rate">$40 / user / month</span></div>
+          <div class="meter" id="m-fee"><span aria-hidden="true" style="color:var(--artifact-gold-mark);font-weight:800">✓</span><span>Infrastructure fee <span style="color:var(--artifact-faint)">· one flat fee for the whole account, not per user</span></span><span class="rate">$250 / month</span></div>
           <div class="slider-row"><span>Agent hours used per user per month <span style="color:var(--artifact-faint)">($3 per hour over the allowance)</span></span><span class="val" id="v-hours">14</span><input type="range" id="r-hours" min="0" max="40" step="1" value="14" aria-label="Agent hours per user per month"><small>Chat, Research, Flows, Automate and scheduled agents all count. Smart mode and time spent waiting on tools burn hours faster.</small></div>
           <div class="slider-row"><span>Indexed source content <span style="color:var(--artifact-faint)">(TB, $5 per GB over the pooled allowance)</span></span><span class="val" id="v-storage">30 TB</span><input type="range" id="r-storage" min="0" max="100" step="1" value="30" aria-label="Indexed source content in terabytes"><small>Measured as the raw size of source files, pooled across the organization</small></div>
           <div class="slider-row"><span>Users</span><span class="val" id="v-users">1,000</span><input type="range" id="r-users" min="100" max="20000" step="100" value="1000" aria-label="Users"></div>
@@ -603,7 +602,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
           <div class="res"><div class="l">Agent-hour overage</div><div class="v" id="o-over">$0</div><div class="n" id="o-overhrs">0 hours over the allowance</div></div>
           <div class="res hl"><div class="l">Monthly cost</div><div class="v" id="o-total">$40,250</div><div class="n" id="o-annual">$483,000 a year</div></div>
         </div>
-        <div class="callout"><b>Three details matter for any 2027 plan.</b> Essentials includes 3 agent hours per user until January 31, 2027, then drops to 1. Agent hours are metered per second, and scheduled runs draw them down every time they run. Limit profiles can cap each user, but a group's limit applies to each member separately, not as a pooled team budget.</div>
+        <div class="callout"><b>Three details matter on Enterprise.</b> Each user gets 18 agent hours a month. Beyond that, hours cost $3 each, metered per second, and scheduled runs draw them down every time they run. Index storage is pooled at 50 GB per user, with $5 per GB per month beyond it. Limit profiles can cap each user, but a group's limit applies to each member separately, not as a pooled team budget.</div>
       </div>
 
       <div class="panel" data-glean-id="glean-token-efficiency">
@@ -833,7 +832,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       <div class="lbl"><small>For comparison</small>What an AWS Quick builder needs first</div>
       <ul>
         <li>Admin-granted permission to create chat agents, on a plan and role that include it</li>
-        <li>The Enterprise plan, at $40 per user per month, to build Quick Automate workflows</li>
+        <li>An Enterprise seat, at $40 per user per month, for everyone who builds or runs agents</li>
         <li>Knowledge bases already set up for each source, with the ACL mode chosen at creation</li>
         <li>Separate sharing for the agent and for each space, action and knowledge base it uses</li>
         <li>Admin approval to share Flows, unless creators are allowed to share without it</li>
@@ -858,7 +857,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       <div class="lane ms" data-glean-id="lane-ms">
         <div class="lane-head"><h3><span class="dot ms"></span> AWS Quick · repeated for each source and team</h3><span>Value arrives one knowledge base at a time</span></div>
         <div class="steps s6">
-          <div class="st"><b>1</b>Pick a plan for each user</div>
+          <div class="st"><b>1</b>Assign an Enterprise seat to each user</div>
           <div class="st"><b>2</b>Set up the integration</div>
           <div class="st"><b>3</b>Create a knowledge base and fix its ACL mode</div>
           <div class="st"><b>4</b>Build spaces and chat agents</div>
@@ -958,8 +957,8 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
 
 <footer data-glean-id="footer">
   <div class="wrap">
-    <p><b>Notes and sources.</b> Prepared by <span class="glean-word">Glean</span>, December 2026. AWS Quick prices, allowances and overage rates come from AWS's public <a href="https://aws.amazon.com/quick/pricing/" target="_blank" rel="noopener">AWS Quick pricing</a> page. Connector, sync and permission details come from the AWS Quick User Guide: <a href="https://docs.aws.amazon.com/quick/latest/userguide/supported-integrations.html" target="_blank" rel="noopener">Supported integrations</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/knowledge-base-integrations.html" target="_blank" rel="noopener">Knowledge bases</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/best-practices-security.html" target="_blank" rel="noopener">Best practices for security</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/limit-profiles.html" target="_blank" rel="noopener">Limit profiles</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/guardrails.html" target="_blank" rel="noopener">AI guardrails</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/using-quick-chat.html" target="_blank" rel="noopener">chat modes</a>. AWS pricing and features change often, so confirm current terms with your AWS account team.</p>
-    <p>The calculator uses illustrative scenarios built from AWS's published plan prices, allowances and overage rates. It assumes even usage across users and treats 1 TB as 1,000 GB. It isn't a forecast or a quote, and it excludes Quick Sight SPICE, pixel-perfect reports and negotiated AWS discounts. <span class="glean-word">Glean</span>'s token and model figures come from <span class="glean-word">Glean</span>'s <a href="https://www.glean.com/blog/go-glean-cowork" target="_blank" rel="noopener">August 2026 internal benchmark</a> against Claude Cowork on Claude Sonnet 5 across 180+ synthetic enterprise tasks, plus a separate cost-quality analysis of 37 model configurations. Results vary by workload and model mix. Governance and spend-control details come from <span class="glean-word">Glean</span>'s documentation on <a href="https://docs.glean.com/administration/management/usage/set-usage-limits-and-alerts" target="_blank" rel="noopener">usage limits</a>, <a href="https://docs.glean.com/administration/protect/overview" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Protect</a>, the <a href="https://docs.glean.com/administration/platform/mcp/mcp-gateway" target="_blank" rel="noopener">MCP Gateway</a>, <a href="https://docs.glean.com/agents/concepts/sharing-permissions" target="_blank" rel="noopener">agent sharing and permissions</a> and <a href="https://docs.glean.com/administration/managing-agents/agent-access" target="_blank" rel="noopener">agent access</a>. AWS Quick builder requirements come from AWS's <a href="https://docs.aws.amazon.com/quicksuite/latest/userguide/custom-agents.html" target="_blank" rel="noopener">custom chat agents</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/custom-permissions.html" target="_blank" rel="noopener">custom permissions</a> documentation. The builder demo and run-as example use illustrative sample data. Adoption figures are customer-reported or <span class="glean-word">Glean</span> platform averages.</p>
+    <p><b>Notes and sources.</b> Prepared by <span class="glean-word">Glean</span>, December 2026. AWS Quick Enterprise prices, allowances and overage rates come from AWS's public <a href="https://aws.amazon.com/quick/pricing/" target="_blank" rel="noopener">AWS Quick pricing</a> page. Connector, sync and permission details come from the AWS Quick User Guide: <a href="https://docs.aws.amazon.com/quick/latest/userguide/supported-integrations.html" target="_blank" rel="noopener">Supported integrations</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/knowledge-base-integrations.html" target="_blank" rel="noopener">Knowledge bases</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/best-practices-security.html" target="_blank" rel="noopener">Best practices for security</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/limit-profiles.html" target="_blank" rel="noopener">Limit profiles</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/guardrails.html" target="_blank" rel="noopener">AI guardrails</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/using-quick-chat.html" target="_blank" rel="noopener">chat modes</a>. AWS pricing and features change often, so confirm current terms with your AWS account team.</p>
+    <p>The calculator uses illustrative scenarios built from AWS's published Enterprise plan price, allowances and overage rates. It assumes even usage across users and treats 1 TB as 1,000 GB. It isn't a forecast or a quote, and it excludes Quick Sight SPICE, pixel-perfect reports and negotiated AWS discounts. <span class="glean-word">Glean</span>'s token and model figures come from <span class="glean-word">Glean</span>'s <a href="https://www.glean.com/blog/go-glean-cowork" target="_blank" rel="noopener">August 2026 internal benchmark</a> against Claude Cowork on Claude Sonnet 5 across 180+ synthetic enterprise tasks, plus a separate cost-quality analysis of 37 model configurations. Results vary by workload and model mix. Governance and spend-control details come from <span class="glean-word">Glean</span>'s documentation on <a href="https://docs.glean.com/administration/management/usage/set-usage-limits-and-alerts" target="_blank" rel="noopener">usage limits</a>, <a href="https://docs.glean.com/administration/protect/overview" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Protect</a>, the <a href="https://docs.glean.com/administration/platform/mcp/mcp-gateway" target="_blank" rel="noopener">MCP Gateway</a>, <a href="https://docs.glean.com/agents/concepts/sharing-permissions" target="_blank" rel="noopener">agent sharing and permissions</a> and <a href="https://docs.glean.com/administration/managing-agents/agent-access" target="_blank" rel="noopener">agent access</a>. AWS Quick builder requirements come from AWS's <a href="https://docs.aws.amazon.com/quicksuite/latest/userguide/custom-agents.html" target="_blank" rel="noopener">custom chat agents</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/custom-permissions.html" target="_blank" rel="noopener">custom permissions</a> documentation. The builder demo and run-as example use illustrative sample data. Adoption figures are customer-reported or <span class="glean-word">Glean</span> platform averages.</p>
     <p>No customer logos or customer data are used. System names are representative examples of a typical enterprise stack. Final connector scope is confirmed during technical review.</p>
   </div>
 </footer>
@@ -989,53 +988,41 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
   }
   window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
 
-  // Calculator (AWS Quick agent hours)
+  // Calculator (AWS Quick Enterprise agent hours)
   var $ = function(id){ return document.getElementById(id); };
-  var plans = {
-    ess:{price:3, hours:1, promoHours:3, gb:1, name:'Essentials'},
-    pro:{price:20, hours:8, gb:25, name:'Professional'},
-    ent:{price:40, hours:18, gb:50, name:'Enterprise'}
-  };
-  var pEss=$('p-ess'), pPro=$('p-pro'), pEnt=$('p-ent'), rH=$('r-hours'), rS=$('r-storage'), rU=$('r-users');
+  var plan = {price:40, hours:18, gb:50, fee:250};
+  var rH=$('r-hours'), rS=$('r-storage'), rU=$('r-users');
   var presets = {
-    light:{plan:'ess', hours:2, storage:1},
-    everyday:{plan:'pro', hours:8, storage:20},
-    pmo:{plan:'ent', hours:14, storage:30},
-    auto:{plan:'ent', hours:30, storage:60}
+    light:{hours:4, storage:10},
+    everyday:{hours:10, storage:25},
+    pmo:{hours:14, storage:30},
+    auto:{hours:30, storage:60}
   };
   function fmtMoney(n){ return n===0 ? '$0' : '$' + (n>=100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)); }
-  function curPlan(){ return pEss.checked ? 'ess' : (pEnt.checked ? 'ent' : 'pro'); }
-  function cost(p, users, hrs, tb, allowance){
-    var seats = p.price*users, fee = 250;
-    var overHrs = Math.max(0, hrs - allowance)*users, over = overHrs*3;
-    var overGB = Math.max(0, tb*1000 - p.gb*users), stor = overGB*5;
-    return {seats:seats, fee:fee, over:over, overHrs:overHrs, stor:stor, total:seats+fee+over+stor};
-  }
   function calc(){
-    var k = curPlan(), p = plans[k];
     var users = parseInt(rU.value,10), hrs = parseInt(rH.value,10), tb = parseInt(rS.value,10);
-    var c = cost(p, users, hrs, tb, p.hours);
+    var seats = plan.price*users, fee = plan.fee;
+    var overHrs = Math.max(0, hrs - plan.hours)*users, over = overHrs*3;
+    var overGB = Math.max(0, tb*1000 - plan.gb*users), stor = overGB*5;
+    var total = seats+fee+over+stor;
     $('v-hours').textContent = hrs;
     $('v-storage').textContent = tb + ' TB';
     $('v-users').textContent = users.toLocaleString('en-US');
-    $('o-peruser').textContent = fmtMoney(c.total/users);
-    $('o-list').textContent = 'vs. $' + p.price + ' ' + p.name + ' list price';
-    $('o-over').textContent = fmtMoney(c.over);
-    $('o-overhrs').textContent = Math.round(c.overHrs).toLocaleString('en-US') + ' hours over the allowance';
-    $('o-total').textContent = fmtMoney(c.total);
-    if (k === 'ess') { var promo = cost(p, users, hrs, tb, p.promoHours); $('o-annual').textContent = fmtMoney(promo.total) + ' until Jan 31, 2027, with 3 included hours'; }
-    else { $('o-annual').textContent = fmtMoney(c.total*12) + ' a year'; }
-    var tot = c.total||1;
-    $('s1').style.width=(c.seats/tot*100)+'%'; $('s2').style.width=(c.fee/tot*100)+'%'; $('s3').style.width=(c.over/tot*100)+'%'; $('s4').style.width=(c.stor/tot*100)+'%';
-    [['m-ess',pEss],['m-pro',pPro],['m-ent',pEnt]].forEach(function(q){ $(q[0]).classList.toggle('off', !q[1].checked); });
+    $('o-peruser').textContent = fmtMoney(total/users);
+    $('o-list').textContent = 'vs. $40 Enterprise list price';
+    $('o-over').textContent = fmtMoney(over);
+    $('o-overhrs').textContent = Math.round(overHrs).toLocaleString('en-US') + ' hours over the allowance';
+    $('o-total').textContent = fmtMoney(total);
+    $('o-annual').textContent = fmtMoney(total*12) + ' a year';
+    var tot = total||1;
+    $('s1').style.width=(seats/tot*100)+'%'; $('s2').style.width=(fee/tot*100)+'%'; $('s3').style.width=(over/tot*100)+'%'; $('s4').style.width=(stor/tot*100)+'%';
   }
   function applyPreset(k){
-    var p = presets[k]; pEss.checked = p.plan==='ess'; pPro.checked = p.plan==='pro'; pEnt.checked = p.plan==='ent'; rH.value=p.hours; rS.value=p.storage;
+    var p = presets[k]; rH.value=p.hours; rS.value=p.storage;
     document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-preset')===k ? 'true':'false'); });
     calc();
   }
   document.querySelectorAll('.presets button').forEach(function(b){ b.addEventListener('click', function(){ applyPreset(b.getAttribute('data-preset')); }); });
-  [pEss,pPro,pEnt].forEach(function(e){ e.addEventListener('change', function(){ clearPreset(); calc(); }); });
   [rH,rS].forEach(function(e){ e.addEventListener('input', function(){ clearPreset(); calc(); }); });
   rU.addEventListener('input', calc);
   function clearPreset(){ document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed','false'); }); }
@@ -1133,7 +1120,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       ms:'Confluence Cloud can be indexed, but Jira is action-only and Windchill has no listed integration. The agent stitches live calls and custom MCP together, and every second is metered.'},
     assistant: {v:'gl', t:'Glean leads', h:'Value in week one, not after a knowledge-base backlog',
       gl:'Search and Assistant work as soon as sources connect. PMs can build their own agents within their permissions.',
-      ms:'Every user needs a plan, and knowledge bases are set up source by source. Only six sources can be indexed.'},
+      ms:'Every user needs a $40 Enterprise seat, and knowledge bases are set up source by source. Only six sources can be indexed.'},
     shadow: {v:'gl', t:'Glean leads', h:'Govern the AI tools people already use',
       gl:'The MCP Gateway gives Copilot, Claude, ChatGPT, Cursor and Gemini a governed endpoint. Protect+ guardrails and spend limits apply to every call.',
       ms:'Enterprise Guardrails screen prompts inside Quick. They don\u2019t extend controls to Copilot, Claude, ChatGPT or Cursor.'},
@@ -1142,7 +1129,7 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
       ms:'A natural fit. Quick Sight dashboards and AWS data sources such as S3 and Redshift are built in.'},
     automate: {v:'ms', t:'AWS Quick leads', h:'Long-running process automation across UIs and APIs',
       gl:'Glean can supply the knowledge each step needs. Quick can call Glean as an MCP integration.',
-      ms:'Quick Automate orchestrates multi-step processes across UIs, APIs and teams, with human-in-the-loop steps, on the Enterprise plan.'},
+      ms:'Quick Automate orchestrates multi-step processes across UIs, APIs and teams, with human-in-the-loop steps. It\u2019s included on Enterprise.'},
     both: {v:'both', t:'Better together', h:'Keep the AWS Quick agent, and add Glean as a tool',
       gl:'Glean\u2019s MCP server gives the agent permission-aware search, chat and document reading across Windchill, Jira and Confluence.',
       ms:'The agent stays in Quick. Add Glean as a Model Context Protocol integration and sign in with OAuth.'}

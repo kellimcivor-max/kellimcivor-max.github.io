@@ -1,1 +1,1 @@
-glean-vs-aws-quick v4 2026-12-09 per-user-40
+glean-vs-aws-quick v5 2026-12-09 enterprise-only
