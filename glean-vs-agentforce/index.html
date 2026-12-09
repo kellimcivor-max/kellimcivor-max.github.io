@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+
+
+<title>Glean · Glean and Salesforce Agentforce, side by side</title>
+<style>
+:root{
+  --artifact-bg:#FBFAF7;
+  --artifact-surface:#FFFFFF;
+  --artifact-ink:#16161A;
+  --artifact-muted:#5B5B66;
+  --artifact-faint:#8A8A94;
+  --artifact-line:#E6E3DA;
+  --artifact-line-strong:#CFCABD;
+  --artifact-gold:#A97A06;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#FFF5DA;
+  --artifact-gold-ink:#5C4200;
+  --artifact-slate:#55657A;
+  --artifact-slate-soft:#EEF1F5;
+  --artifact-slate-ink:#2E3A4A;
+  --artifact-good:#2F7D4F;
+  --artifact-good-soft:#E7F4EC;
+  --artifact-warn:#9A5B00;
+  --artifact-warn-soft:#FDF0DC;
+  --artifact-shadow:0 1px 2px rgba(22,22,26,.04),0 8px 24px rgba(22,22,26,.05);
+  --artifact-hero-a:#FFF8E6;
+}
+html[data-theme='dark']{
+  --artifact-bg:#111114;
+  --artifact-surface:#18181C;
+  --artifact-ink:#F2F1EC;
+  --artifact-muted:#A9A9B3;
+  --artifact-faint:#7D7D88;
+  --artifact-line:#2C2C33;
+  --artifact-line-strong:#3D3D46;
+  --artifact-gold:#F0B73A;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#2A2312;
+  --artifact-gold-ink:#F6D58A;
+  --artifact-slate:#9DB0C6;
+  --artifact-slate-soft:#1E242C;
+  --artifact-slate-ink:#C9D6E4;
+  --artifact-good:#6CCB92;
+  --artifact-good-soft:#15261C;
+  --artifact-warn:#F0B56A;
+  --artifact-warn-soft:#2A2012;
+  --artifact-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --artifact-hero-a:#1D1A12;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--artifact-bg);color:var(--artifact-ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--artifact-gold)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+/* nav */
+.topnav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--artifact-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--artifact-line)}
+.topnav .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:14px;white-space:nowrap}
+.brand .x{color:var(--artifact-gold)}
+.navlinks{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.navlinks::-webkit-scrollbar{display:none}
+.navlinks a{font-size:13px;color:var(--artifact-muted);text-decoration:none;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.navlinks a:hover{color:var(--artifact-ink);background:var(--artifact-surface)}
+.navlinks a.active{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft)}
+/* hero */
+.hero{padding:76px 0 56px;background:radial-gradient(1200px 400px at 85% -10%,var(--artifact-hero-a),transparent 70%)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+h1{font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-.03em;margin:14px 0 18px;font-weight:750}
+h1 .soft{color:var(--artifact-faint)}
+.lede{font-size:20px;color:var(--artifact-muted);max-width:760px;margin:0}
+.lede strong{color:var(--artifact-ink)}
+.hero-split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+.hero-card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px;box-shadow:var(--artifact-shadow)}
+.hero-card .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+.tag.ms{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.tag.gl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.hero-card h3{font-size:22px;margin:14px 0 6px;letter-spacing:-.01em}
+.hero-card p{margin:0;color:var(--artifact-muted)}
+.hero-card.glean{border-color:color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line))}
+.verdict{margin-top:18px;display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--artifact-muted)}
+.verdict b{color:var(--artifact-ink)}
+/* sections */
+section{padding:64px 0;border-top:1px solid var(--artifact-line)}
+.sec-head{display:grid;grid-template-columns:200px 1fr;gap:28px;margin-bottom:32px}
+.sec-num{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold);padding-top:10px}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:720}
+.sec-head p{margin:0;color:var(--artifact-muted);font-size:17px;max-width:720px}
+/* overlap */
+.overlap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ov{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.ov .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.ov h4{margin:8px 0 6px;font-size:17px}
+.ov p{margin:0;font-size:14.5px;color:var(--artifact-muted)}
+.ov.diff{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.ov.diff .k,.ov.diff p{color:var(--artifact-gold-ink)}
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.stack{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:0}
+.stack h3{margin:0 0 4px;font-size:19px}
+.stack .sub{font-size:14px;color:var(--artifact-muted);margin:0 0 18px}
+.layer{border-radius:12px;padding:14px 16px;font-size:14.5px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink)}
+.layer b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--artifact-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;padding:4px 9px;border-radius:999px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.arrow{align-self:center;color:var(--artifact-faint);font-size:18px;line-height:1;padding:6px 0}
+.agents-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.agent-box{border:1px dashed var(--artifact-line-strong);border-radius:10px;padding:10px;font-size:13px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.agent-box .t{font-weight:650;font-size:13.5px}
+.agent-box .s{color:var(--artifact-muted);font-size:12px;margin-top:4px}
+.layer.index{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:color-mix(in srgb,var(--artifact-gold-mark) 40%,transparent)}
+.layer.index b{color:var(--artifact-gold-ink)}
+.layer.index .chip{background:var(--artifact-surface);color:var(--artifact-ink)}
+.stack-note{margin-top:16px;font-size:14px;color:var(--artifact-muted);border-top:1px solid var(--artifact-line);padding-top:14px}
+.stack-note b{color:var(--artifact-ink)}
+/* compare table */
+.tablewrap{overflow-x:auto;border:1px solid var(--artifact-line);border-radius:16px;background:var(--artifact-surface)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;vertical-align:top;padding:16px 18px;border-bottom:1px solid var(--artifact-line);font-size:14.5px;color:var(--artifact-ink)}
+thead th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);background:var(--artifact-surface);position:sticky;top:0}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+tbody th{font-weight:650;width:19%;color:var(--artifact-ink)}
+td.ms{color:var(--artifact-muted);width:40%}
+td.gl{width:41%}
+td.gl strong{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);padding:0 4px;border-radius:4px}
+.colhead{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.ms{background:var(--artifact-slate)}
+.dot.gl{background:var(--artifact-gold-mark)}
+/* connector matrix */
+.conn-legend{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px;font-size:13px;color:var(--artifact-muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.native{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.pill.setup{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.pill.partner{background:var(--artifact-warn-soft);color:var(--artifact-warn)}
+.pill.custom{background:var(--artifact-bg);color:var(--artifact-muted);border:1px solid var(--artifact-line-strong)}
+.conn{display:grid;grid-template-columns:200px 1fr 1fr;border:1px solid var(--artifact-line);border-radius:16px;overflow:hidden;background:var(--artifact-surface)}
+.conn > div{padding:14px 18px;border-bottom:1px solid var(--artifact-line);font-size:14px;color:var(--artifact-ink)}
+.conn .h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);font-weight:700;background:var(--artifact-surface)}
+.conn .sys{font-weight:650}
+.conn .sys small{display:block;font-weight:400;color:var(--artifact-faint);font-size:12.5px;margin-top:2px}
+.conn .cell p{margin:6px 0 0;color:var(--artifact-muted);font-size:13.5px}
+.conn .last{border-bottom:none}
+.conn-take{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.take{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.take b{display:block;font-size:15px;margin-bottom:4px}
+.take span{font-size:14px;color:var(--artifact-muted)}
+/* tokenomics */
+.tok-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+.panel{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px}
+.panel h3{margin:0 0 4px;font-size:19px}
+.panel .sub{margin:0 0 18px;font-size:14px;color:var(--artifact-muted)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets button{font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--artifact-line-strong);background:var(--artifact-surface);color:var(--artifact-ink);cursor:pointer}
+.presets button:hover{border-color:var(--artifact-gold)}
+.presets button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.meters{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.meter{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;font-size:14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.meter input[type=checkbox],.meter input[type=radio]{accent-color:var(--artifact-gold-mark);width:16px;height:16px}
+.meter{cursor:pointer}
+.meter .rate{font-variant-numeric:tabular-nums;color:var(--artifact-muted);font-size:13px;white-space:nowrap}
+.meter.off{opacity:.55}
+.slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px}
+.slider-row input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--artifact-gold-mark)}
+.slider-row .val{font-variant-numeric:tabular-nums;font-weight:650}
+.slider-row small{grid-column:1 / -1;color:var(--artifact-faint);font-size:12.5px;margin-top:-2px}
+.stackbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--artifact-line);margin:18px 0 8px}
+.stackbar span{display:block;height:100%;transition:width .35s ease}
+.seg1{background:var(--artifact-slate)}
+.seg2{background:color-mix(in srgb,var(--artifact-slate) 60%,var(--artifact-surface))}
+.seg3{background:var(--artifact-gold-mark)}
+.seg4{background:var(--artifact-warn)}
+.seg-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--artifact-muted)}
+.seg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.res{border:1px solid var(--artifact-line);border-radius:12px;padding:14px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.res .l{font-size:12px;color:var(--artifact-muted);letter-spacing:.04em}
+.res .v{font-size:26px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.res .n{font-size:12.5px;color:var(--artifact-faint);margin-top:2px}
+.res.hl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.res.hl .l,.res.hl .n{color:var(--artifact-gold-ink)}
+.callout{margin-top:14px;font-size:13.5px;color:var(--artifact-muted);padding:12px 14px;border-radius:10px;background:var(--artifact-bg);border:1px solid var(--artifact-line)}
+.callout b{color:var(--artifact-ink)}
+.bigstat{display:flex;align-items:baseline;gap:12px;margin:6px 0 2px}
+.bigstat .num{font-size:56px;font-weight:760;letter-spacing:-.04em;line-height:1;color:var(--artifact-gold)}
+.bigstat .lab{font-size:15px;color:var(--artifact-muted)}
+.bars{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+.bar-row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;font-size:13.5px}
+.bar-track{height:30px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden;position:relative}
+.bar-fill{height:100%;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;width:0;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar-fill.g{background:var(--artifact-gold-mark);color:#1A1300}
+.bar-fill.c{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mini{border:1px solid var(--artifact-line);border-radius:12px;padding:12px 14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.mini .v{font-size:22px;font-weight:720;letter-spacing:-.02em}
+.mini .l{font-size:12.5px;color:var(--artifact-muted)}
+.why{margin-top:22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.why div{border-top:1px solid var(--artifact-line-strong);padding-top:12px}
+.why b{display:block;font-size:15px;margin-bottom:4px}
+.why span{font-size:13.5px;color:var(--artifact-muted)}
+/* together */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:6px}
+.step{position:relative;padding:18px 18px 18px 0}
+.step .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--artifact-ink);color:var(--artifact-bg)}
+.step .line{position:absolute;top:33px;left:38px;right:8px;height:1px;background:var(--artifact-line-strong)}
+.step:last-child .line{display:none}
+.step h4{margin:14px 0 4px;font-size:16px}
+.step p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.together-note{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* questions */
+.qs{counter-reset:q;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.q{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px 18px 18px 58px;position:relative}
+.q::before{counter-increment:q;content:counter(q,decimal-leading-zero);position:absolute;left:18px;top:18px;font-weight:750;color:var(--artifact-gold);font-size:15px}
+.q b{display:block;font-size:15.5px;margin-bottom:4px}
+.q span{font-size:14px;color:var(--artifact-muted)}
+/* cta */
+.cta{background:var(--artifact-ink);color:var(--artifact-bg);border-radius:20px;padding:40px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:center}
+.cta h2{color:var(--artifact-bg)}
+.cta p{color:color-mix(in srgb,var(--artifact-bg) 72%,var(--artifact-ink));margin:0 0 8px}
+.cta ul{margin:12px 0 0;padding-left:18px;color:color-mix(in srgb,var(--artifact-bg) 80%,var(--artifact-ink));font-size:15px}
+.contact{background:color-mix(in srgb,var(--artifact-bg) 8%,var(--artifact-ink));color:var(--artifact-bg);border:1px solid color-mix(in srgb,var(--artifact-bg) 18%,var(--artifact-ink));border-radius:14px;padding:22px}
+.contact .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-gold-mark);font-weight:700}
+.contact .nm{font-size:22px;font-weight:700;margin:6px 0 2px}
+.contact a{color:var(--artifact-bg)}
+footer{padding:40px 0 70px;font-size:12.5px;color:var(--artifact-faint);border-top:1px solid var(--artifact-line)}
+footer p{margin:0 0 10px;max-width:900px}
+footer a{color:var(--artifact-muted)}
+/* motion */
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.bar-fill,.stackbar span{transition:none}html{scroll-behavior:auto}}
+@media screen and (max-width:900px){
+  .hero-split,.arch,.tok-grid,.cta,.together-note,.qs{grid-template-columns:1fr}
+  .overlap,.conn-take{grid-template-columns:1fr}
+  .sec-head{grid-template-columns:1fr;gap:6px}
+  .why{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .step .line{display:none}
+  .conn{grid-template-columns:1fr}
+  .conn .h.hide-sm{display:none}
+  .results{grid-template-columns:1fr 1fr}
+}
+@media print{
+  @page{size:auto !important}
+  body{margin:0;padding:.4in .6in;background:#fff;color:#16161A;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wrap{max-width:100% !important;width:100% !important;padding:0}
+  .topnav{display:none !important}
+  section,.header{break-inside:avoid;margin-bottom:20px !important;padding:28px 0}
+  [class*="card"],.panel,.stack,.q,.ov{break-inside:avoid;box-shadow:none !important;border:1px solid rgba(0,0,0,.1)}
+  .tablewrap{overflow:visible !important}
+  table{min-width:0}
+  .reveal{opacity:1 !important;transform:none !important}
+  *,*::before,*::after{animation:none !important;transition:none !important}
+  .presets,button,[role="button"],.interactive-only{display:none !important}
+  .cta{background:#16161A !important;color:#fff !important}
+}
+
+/* v2 additions */
+.score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:40px}
+.score a{display:flex;flex-direction:column;gap:8px;text-decoration:none;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px;box-shadow:var(--artifact-shadow);transition:border-color .2s ease,transform .2s ease}
+.score a:hover{border-color:var(--artifact-gold);transform:translateY(-2px)}
+.score .n{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--artifact-gold)}
+.score .t{font-size:16.5px;font-weight:700;line-height:1.25}
+.score .d{font-size:13.5px;color:var(--artifact-muted)}
+.diffs{display:flex;flex-direction:column;gap:12px}
+.diff-row{display:grid;grid-template-columns:220px 1fr 1fr;gap:0;border:1px solid var(--artifact-line);border-radius:14px;overflow:hidden;background:var(--artifact-surface)}
+.diff-row > div{padding:18px 20px;color:var(--artifact-ink)}
+.diff-row .lbl{font-weight:700;font-size:16px;border-right:1px solid var(--artifact-line)}
+.diff-row .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);margin-bottom:4px}
+.diff-row .ms{color:var(--artifact-muted);font-size:14.5px;border-right:1px solid var(--artifact-line)}
+.diff-row .gl{font-size:14.5px;background:color-mix(in srgb,var(--artifact-gold-mark) 7%,var(--artifact-surface))}
+.diff-row .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.diff-row .ms .who{color:var(--artifact-slate)}
+.diff-row .gl .who{color:var(--artifact-gold)}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.model-cloud{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.model-cloud .chip{font-size:13px;padding:6px 11px}
+.model-cloud.ms .chip{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink);border-color:transparent}
+.model-cloud.gl .chip{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.model-cloud .chip.more{background:var(--artifact-bg);color:var(--artifact-muted);border:1px dashed var(--artifact-line-strong)}
+.ctrl-list{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.ctrl-list li{display:grid;grid-template-columns:20px 1fr;gap:10px;font-size:14.5px;color:var(--artifact-ink)}
+.ctrl-list li::before{content:"✓";color:var(--artifact-gold);font-weight:700}
+.ctrl-list.ms li::before{content:"–";color:var(--artifact-slate)}
+.ctrl-list li span{color:var(--artifact-muted)}
+.gov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.perm-head{margin:0 0 14px}
+.perm-head h3{margin:0 0 6px;font-size:22px;color:var(--artifact-ink)}
+.perm-head p{margin:0;color:var(--artifact-muted);max-width:780px}
+.diffs.perm{margin-bottom:40px}
+.gov .card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.gov .card .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold)}
+.gov .card h4{margin:8px 0 8px;font-size:17px}
+.gov .card p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.gov .card .vs{margin-top:12px;padding-top:10px;border-top:1px dashed var(--artifact-line-strong);font-size:13px;color:var(--artifact-muted)}
+.gov .card .vs b{color:var(--artifact-slate-ink)}
+.lanes{display:flex;flex-direction:column;gap:18px}
+.lane{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:20px 22px}
+.lane-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lane-head h3{margin:0;font-size:18px}
+.lane-head span{font-size:13.5px;color:var(--artifact-muted)}
+.steps{display:grid;gap:8px}
+.steps.s6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.steps.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{border-radius:10px;padding:12px;font-size:13.5px;line-height:1.35;position:relative}
+.lane.ms .st{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.lane.gl .st{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.st b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+.lane .loop{margin-top:10px;font-size:13px;color:var(--artifact-muted)}
+.proof{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.proof .p{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.proof .v{font-size:34px;font-weight:760;letter-spacing:-.03em;line-height:1}
+.proof .l{font-size:13.5px;color:var(--artifact-muted);margin-top:6px}
+@media screen and (max-width:900px){
+  .score{grid-template-columns:1fr 1fr}
+  .diff-row{grid-template-columns:1fr}
+  .diff-row .lbl,.diff-row .ms{border-right:none;border-bottom:1px solid var(--artifact-line)}
+  .models,.gov{grid-template-columns:1fr}
+  .steps.s6,.steps.s3{grid-template-columns:1fr 1fr}
+  .proof{grid-template-columns:1fr 1fr}
+}
+/* v3 build-it-yourself */
+.score{grid-template-columns:repeat(3,minmax(0,1fr))}
+.diy{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+.builder{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.builder-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.builder-top h3{margin:0;font-size:18px}
+.btn{font:inherit;font-size:13.5px;font-weight:650;padding:8px 14px;border-radius:999px;border:1px solid var(--artifact-ink);background:var(--artifact-ink);color:var(--artifact-bg);cursor:pointer}
+.btn:hover{opacity:.9}
+.prompt{border:1px solid var(--artifact-line-strong);border-radius:12px;padding:14px 16px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:15px;min-height:96px;line-height:1.5}
+.prompt .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint);margin-bottom:6px}
+.caret{display:inline-block;width:2px;height:1em;background:var(--artifact-gold-mark);vertical-align:-2px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bsteps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bsteps li{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:start;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);font-size:14px;opacity:0;transform:translateY(6px);transition:opacity .3s ease,transform .3s ease}
+.bsteps li.on{opacity:1;transform:none}
+.bsteps .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);padding-top:2px}
+.bsteps .d span{display:block;font-size:12.5px;color:var(--artifact-muted);margin-top:2px}
+.bstatus{margin-top:12px;font-size:13px;color:var(--artifact-muted);min-height:20px}
+.bstatus b{color:var(--artifact-good)}
+.runas{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.runas h3{margin:0 0 4px;font-size:18px}
+.runas .sub{margin:0 0 14px;font-size:14px;color:var(--artifact-muted)}
+.seg{display:inline-flex;border:1px solid var(--artifact-line-strong);border-radius:999px;padding:3px;gap:3px;margin-bottom:14px;background:var(--artifact-bg)}
+.seg button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:none;background:transparent;color:var(--artifact-muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg)}
+.srcs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.srcs li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px;transition:opacity .3s ease}
+.srcs li small{display:block;color:var(--artifact-faint);font-size:12px}
+.srcs .ok{font-size:12px;font-weight:650;color:var(--artifact-good);background:var(--artifact-good-soft);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs .no{font-size:12px;font-weight:650;color:var(--artifact-muted);background:var(--artifact-surface);border:1px solid var(--artifact-line-strong);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs li.locked{opacity:.55}
+.runas .note{margin-top:12px;font-size:13px;color:var(--artifact-muted)}
+.runas .note b{color:var(--artifact-ink)}
+.triad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.triad .col{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.triad .col.mid{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.triad .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.triad .col.mid .k{color:var(--artifact-gold-ink)}
+.triad h4{margin:6px 0 10px;font-size:17px}
+.triad ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:flex;flex-direction:column;gap:6px}
+.triad .col.mid ul{color:var(--artifact-gold-ink)}
+.maker{margin-top:16px;border:1px dashed var(--artifact-line-strong);border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:200px 1fr;gap:16px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.maker .lbl{font-weight:700;font-size:15px}
+.maker .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-slate);margin-bottom:4px}
+.maker ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+@media (prefers-reduced-motion:reduce){.bsteps li{opacity:1;transform:none;transition:none}.caret{animation:none}}
+@media screen and (max-width:900px){.score{grid-template-columns:1fr 1fr}.diy,.triad{grid-template-columns:1fr}.maker{grid-template-columns:1fr}.maker ul{grid-template-columns:1fr}}
+@media print{.bsteps li{opacity:1 !important;transform:none !important}.caret{display:none}}
+
+/* v4 interactive + full-width title */
+.topnav .progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--artifact-gold-mark);transition:width .1s linear}
+.topnav{position:sticky}
+.hero{padding-top:56px}
+.hero-full{padding:0 28px;width:100%}
+h1.fit{white-space:nowrap;font-size:10vw;line-height:.92;letter-spacing:-.045em;margin:18px 0 0;display:block;width:max-content;max-width:100%;padding-right:.06em;overflow:visible}
+.title-rule{height:4px;margin:22px 0 34px;background:var(--artifact-line);border-radius:4px;overflow:hidden}
+.title-rule span{display:block;height:100%;width:100%;background:var(--artifact-gold-mark);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.title-rule.in span{transform:scaleX(1)}
+.k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-gold)}
+/* picker */
+.picker{margin-top:28px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.picker h3,.router h3,.fresh h3{margin:4px 0 4px;font-size:21px;letter-spacing:-.01em}
+.picker p,.router-head p,.fresh .router-head p{margin:0;color:var(--artifact-muted);font-size:14.5px}
+.jobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.jobs button{font:inherit;font-size:14px;line-height:1.35;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--artifact-line-strong);background:var(--artifact-bg);color:var(--artifact-ink);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.jobs button:hover{border-color:var(--artifact-gold)}
+.jobs button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.verdict-panel{border-radius:14px;border:1px solid var(--artifact-line);padding:18px 20px;background:var(--artifact-bg);color:var(--artifact-ink);transition:opacity .25s ease}
+.verdict-panel.swap{opacity:.2}
+.vp-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.vp-badge{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+.vp-badge.gl{background:var(--artifact-gold-mark);color:#1A1300}
+.vp-badge.ms{background:var(--artifact-slate);color:#fff}
+.vp-badge.both{background:var(--artifact-ink);color:var(--artifact-bg)}
+.vp-title{font-weight:700;font-size:17px}
+.vp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vp-col{border-radius:10px;padding:12px 14px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.vp-col .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.vp-col.gl .who{color:var(--artifact-gold)}
+.vp-col.ms .who{color:var(--artifact-slate)}
+.vp-col p{margin:0;font-size:14px;color:var(--artifact-muted)}
+/* router */
+.router,.fresh{margin-top:20px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.router-head{margin-bottom:16px}
+.router-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}
+.router-ctrl{display:flex;flex-direction:column;gap:8px}
+.models-ref{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.mr{display:grid;grid-template-columns:120px 1fr 52px 72px;gap:10px;align-items:center;font-size:13px;color:var(--artifact-ink)}
+.mr-track{height:8px;border-radius:999px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.mr-track i{display:block;height:100%;background:var(--artifact-slate)}
+.mr b{font-variant-numeric:tabular-nums;text-align:right}
+.mr em{font-style:normal;color:var(--artifact-faint);font-size:12px}
+.router-out{border-radius:14px;background:var(--artifact-bg);border:1px solid var(--artifact-line);padding:20px;color:var(--artifact-ink)}
+.ro-row{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:14px;font-size:13.5px}
+.ro-row b{font-size:20px;font-variant-numeric:tabular-nums}
+.ro-track{height:26px;border-radius:8px;background:var(--artifact-surface);border:1px solid var(--artifact-line);overflow:hidden}
+.ro-fill{height:100%;transition:width .35s ease}
+.ro-fill.c{background:var(--artifact-slate-soft)}
+.ro-fill.g{background:var(--artifact-gold-mark)}
+.ro-save{display:flex;align-items:baseline;gap:10px;margin-top:6px;color:var(--artifact-muted);font-size:14px}
+.ro-save .num{font-size:48px;font-weight:760;letter-spacing:-.04em;color:var(--artifact-gold);line-height:1}
+.ro-month{margin-top:10px;font-size:14px;color:var(--artifact-muted)}
+.ro-month b{color:var(--artifact-ink)}
+.fine{margin:14px 0 0;font-size:12.5px;color:var(--artifact-faint)}
+/* freshness */
+.clock-row{display:grid;grid-template-columns:130px 1fr;gap:16px;align-items:center;margin-bottom:16px}
+.clock{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock-row input{width:100%;accent-color:var(--artifact-gold-mark)}
+.fr-lane{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;align-items:center;margin-bottom:10px;font-size:14px}
+.fr-name{font-weight:650;display:flex;align-items:center;gap:8px}
+.fr-track{position:relative;height:22px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.fr-window{position:absolute;top:0;bottom:0;left:57.14%;width:28.57%;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--artifact-warn) 18%,transparent) 0 6px,transparent 6px 12px)}
+.fr-fill{position:absolute;top:0;bottom:0;left:0;transition:width .25s ease}
+.fr-fill.g{background:var(--artifact-gold-mark)}
+.fr-fill.c{background:color-mix(in srgb,var(--artifact-slate) 45%,transparent)}
+.fr-state{font-size:13px;font-weight:650;padding:4px 10px;border-radius:999px;background:var(--artifact-warn-soft);color:var(--artifact-warn);justify-self:start}
+.fr-state.ok{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.fr-state.maybe{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.fr-axis{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;font-size:12px;color:var(--artifact-faint)}
+.fr-axis{display:flex;justify-content:space-between;margin-left:214px;margin-right:234px}
+/* questions */
+.qs-bar{display:flex;justify-content:flex-end;margin:-10px 0 12px}
+.btn.ghost{background:transparent;color:var(--artifact-ink);border-color:var(--artifact-line-strong)}
+button.q{font:inherit;text-align:left;cursor:pointer;display:block;width:100%;transition:border-color .2s ease}
+button.q:hover{border-color:var(--artifact-gold)}
+button.q b,button.q span{display:block}
+button.q .ans{display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .4s ease,opacity .3s ease,margin .3s ease;margin-top:0;font-size:14px;color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);border-radius:10px;padding:0 12px}
+button.q .ans em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+button.q[aria-expanded="true"] .ans{max-height:240px;opacity:1;margin-top:12px;padding:10px 12px}
+button.q .hint{margin-top:10px;font-size:12px;font-weight:650;color:var(--artifact-gold)}
+button.q[aria-expanded="true"] .hint{display:none}
+@media (prefers-reduced-motion:reduce){.title-rule span{transition:none}.ro-fill,.fr-fill,button.q .ans,.verdict-panel{transition:none}}
+@media screen and (max-width:900px){.jobs{grid-template-columns:1fr}.vp-cols,.router-grid{grid-template-columns:1fr}.fr-lane{grid-template-columns:1fr}.fr-axis{margin:0}.clock-row{grid-template-columns:1fr}.mr{grid-template-columns:100px 1fr 46px}.mr em{display:none}}
+@media print{.title-rule span{transform:none}button.q .ans{max-height:none;opacity:1;margin-top:12px;padding:10px 12px}button.q .hint{display:none}.qs-bar{display:none}button.q{display:block !important}}
+</style>
+<style>
+:root{--glean-blue:#343CED;--glean-blue-on-ink:#8C94F7}
+html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
+.glean-word{color:var(--glean-blue) !important;font-weight:inherit}
+.cta .glean-word,.contact .glean-word{color:var(--glean-blue-on-ink) !important}
+.vp-badge.gl .glean-word{color:#343CED !important}
+#tokbars .bar-fill.g{white-space:nowrap;overflow:visible;gap:5px;flex-wrap:nowrap}
+#tokbars .bar-fill.g,#tokbars .bar-fill.g .glean-word{color:var(--glean-blue) !important}
+#tokbars .bar-fill.g{position:relative}
+.tok-bridge{margin:16px 0 4px;padding:12px 14px;border-left:3px solid var(--artifact-gold-mark);background:color-mix(in srgb, var(--artifact-gold-mark) 10%, var(--artifact-surface));color:var(--artifact-ink);font-size:14px;line-height:1.5;border-radius:0 8px 8px 0}
+.tok-bridge b{font-weight:650}
+
+#tokbars .bar-out{position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;color:var(--glean-blue) !important}
+@media print{.glean-word{color:#343CED !important}}
+.conn .cell p b{color:var(--artifact-ink);font-weight:650}
+#tokbars .bar-fill.c{position:relative}
+#tokbars .bar-out.ms{color:var(--artifact-slate-ink) !important}
+</style>
+<style>@page { size: auto !important; }</style>
+<style>
+.native-head{display:block;margin-top:36px;padding:22px 24px;border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line));border-left:4px solid var(--artifact-gold-mark);border-radius:14px;background:var(--artifact-surface);color:var(--artifact-ink);text-decoration:none;box-shadow:var(--artifact-shadow);transition:transform .2s ease}
+.native-head:hover{transform:translateY(-2px)}
+.native-head .nh-kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+.native-head .nh-title{display:block;margin-top:8px;font-size:clamp(22px,2.6vw,30px);font-weight:750;line-height:1.2;letter-spacing:-.015em;color:var(--artifact-ink)}
+.native-head .nh-sub{display:block;margin-top:8px;font-size:16px;color:var(--artifact-muted)}
+.native-head .nh-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.native-head .nh-chips span{font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--artifact-gold-mark) 14%,var(--artifact-surface));color:var(--artifact-ink);border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 35%,var(--artifact-line))}
+.native-head + .score{margin-top:20px}
+@media (prefers-reduced-motion: reduce){.native-head{transition:none}.native-head:hover{transform:none}}
+</style>
+</head>
+<body>
+<nav class="topnav" data-glean-id="topnav" aria-label="Page sections">
+  <div class="wrap">
+    <div class="brand"><span class="glean-word">Glean</span> <span class="x">·</span> Agentforce</div>
+    <div class="navlinks" id="navlinks">
+      <a href="#differences">Six differences</a>
+      <a href="#tokenomics">Cost</a>
+      <a href="#models">Models</a>
+      <a href="#connectors">Connectors</a>
+      <a href="#governance">Governance</a>
+      <a href="#build">Build it yourself</a>
+      <a href="#adoption">Adoption</a>
+      <a href="#together">Better together</a>
+      <a href="#next">Next step</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" data-glean-id="hero">
+  <div class="hero-full">
+    <div class="eyebrow" data-glean-id="hero-eyebrow">For enterprise IT · <span class="glean-word">Glean</span> and Salesforce Agentforce</div>
+    <h1 class="fit" id="fit-title" data-glean-id="hero-title">Not the same <span class="soft">AI</span></h1>
+    <div class="title-rule" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="wrap">
+    <p class="lede" data-glean-id="hero-lede">Agentforce is a <strong>strong agent platform for Salesforce</strong>, built to act on CRM records, Flows and customer conversations. Content from outside Salesforce reaches it through Data 360, and both the actions and the data processing are metered. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one, across every system they work in. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
+    <a class="native-head" href="#connectors" data-glean-id="hero-native-connectors">
+      <span class="nh-kicker">Native connectors</span>
+      <span class="nh-title">Indexed once with their permissions, and included in the seat fee</span>
+      <span class="nh-sub">275+ permission-aware connectors, including Salesforce, native Windchill, Jira and Confluence Data Center, and Azure DevOps, with no per-megabyte ingestion meter.</span>
+      <span class="nh-chips"><span>Salesforce</span><span>PTC Windchill</span><span>Jira</span><span>Confluence</span><span>Azure DevOps</span><span>SharePoint &amp; OneDrive</span><span>Teams &amp; Outlook</span></span>
+    </a>
+    <div class="score" data-glean-id="hero-scoreboard">
+      <a href="#tokenomics" data-glean-id="score-cost"><span class="n">01</span><span class="t">Cost per task</span><span class="d">Connectors and indexing in the seat fee, instead of a meter per action and per megabyte</span></a>
+      <a href="#models" data-glean-id="score-models"><span class="n">02</span><span class="t">Model choice</span><span class="d">35+ models, auto-routed per task, instead of one model option per agent</span></a>
+      <a href="#connectors" data-glean-id="score-connectors"><span class="n">03</span><span class="t">Beyond Salesforce, natively</span><span class="d">Windchill, Jira and Azure DevOps indexed with their permissions, instead of a Data 360 project per source</span></a>
+      <a href="#governance" data-glean-id="score-governance"><span class="n">04</span><span class="t">One set of guardrails</span><span class="d">Govern Copilot, Claude, Cursor and <span class="glean-word">Glean</span> from one place</span></a>
+      <a href="#adoption" data-glean-id="score-adoption"><span class="n">05</span><span class="t">Day-one adoption</span><span class="d">Every employee, whether or not they work in Salesforce</span></a>
+      <a href="#build" data-glean-id="score-build"><span class="n">06</span><span class="t">Build it yourself</span><span class="d">Employees build agents in plain English, not admins in Setup</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 01 DIFFERENCES -->
+<section id="differences" data-glean-id="section-differences">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 · At a glance</div>
+      <div>
+        <h2 data-glean-id="differences-title">Six differences that decide it</h2>
+        <p>Both run multi-step agents, both enforce permissions and both support MCP, so they can sound interchangeable. These six differences are what IT, Security, Finance and employees will actually feel.</p>
+      </div>
+    </div>
+    <div class="diffs reveal">
+      <div class="diff-row" data-glean-id="diff-cost"><div class="lbl"><small>Cost</small>How spend behaves</div><div class="ms"><span class="who">Agentforce</span>Pay per action ($0.10 for a standard action at list) or per user ($5 plus metered credits, $50 for Coworker, $150 for the add-on). Processing non-Salesforce content into Data 360 is metered per megabyte on every plan.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Per-user platform plus model usage. Connectors, the search index and the Indexing API are in the seat fee. <span class="glean-word">Glean</span> routes each task to a cost-effective model, and admins set limits by organization, team, user and agent.</div></div>
+      <div class="diff-row" data-glean-id="diff-models"><div class="lbl"><small>Models</small>Who picks the LLM</div><div class="ms"><span class="who">Agentforce</span>Admins choose a model option for the org, such as Salesforce's managed default or Claude on Amazon Bedrock, and can override it per agent. A standard action bills 20 credits whichever model runs it.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>35+ open and frontier models from multiple providers. <span class="glean-word">Glean</span> auto-routes by task, and admins decide which teams can use premium models.</div></div>
+      <div class="diff-row" data-glean-id="diff-connectors"><div class="lbl"><small>Connectors</small>Engineering systems</div><div class="ms"><span class="who">Agentforce</span>CRM and Slack work natively. Other content is ingested into Data 360 through connectors an admin sets up, refreshed on a schedule. Windchill and Azure DevOps have no native Data 360 connector, so they need MuleSoft or custom work.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>275+ connectors, including Salesforce, native Windchill, Jira and Confluence (Cloud and Data Center) and Azure DevOps, all permission-aware.</div></div>
+      <div class="diff-row" data-glean-id="diff-governance"><div class="lbl"><small>Governance</small>What it covers</div><div class="ms"><span class="who">Agentforce</span>The Einstein Trust Layer adds masking, toxicity detection, an audit trail and zero data retention for Salesforce AI calls. Governing agents on other platforms takes MuleSoft Agent Fabric, a separate product.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span><span class="glean-word">Glean</span> Protect covers oversharing and agent permissions. Protect+ adds prompt-injection guardrails. The MCP Gateway governs tool calls from Copilot, Claude, Cursor and more.</div></div>
+      <div class="diff-row" data-glean-id="diff-adoption"><div class="lbl"><small>Adoption</small>Who it's for on day one</div><div class="ms"><span class="who">Agentforce</span>Salesforce users first. Coworker starts from the CRM, and each source outside Salesforce becomes its own project to ingest, index and govern in Data 360.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Every employee. Search and Assistant work as soon as sources connect, and teams build agents in plain language.</div></div>
+      <div class="diff-row" data-glean-id="diff-selfserve"><div class="lbl"><small>Self-service</small>Who can build an agent</div><div class="ms"><span class="who">Agentforce</span>Admins and builders with the Manage AI Agents permission work in Agentforce Builder, test in a sandbox and grant access through permission sets. Coworker users can save reusable skills.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Any employee IT allows, which is the default setting. Agents are built in plain English, shared with a team, and run with the permissions of whoever runs them.</div></div>
+    </div>
+    <div class="picker reveal" data-glean-id="job-picker">
+      <div class="picker-head">
+        <div><div class="k">Try it</div><h3>Which tool fits this job?</h3><p>Pick a real job. Some belong to Agentforce, and that's fine.</p></div>
+      </div>
+      <div class="jobs" role="group" aria-label="Example jobs" id="jobs">
+        <button type="button" data-job="gate" aria-pressed="true">Find what's blocking a gate review across Jira, Windchill and Confluence</button>
+        <button type="button" data-job="assistant" aria-pressed="false">Give every program manager an AI assistant next month</button>
+        <button type="button" data-job="shadow" aria-pressed="false">Replace personal ChatGPT and Cursor accounts with governed AI</button>
+        <button type="button" data-job="crm" aria-pressed="false">Update opportunity fields and trigger a Flow after a sales call</button>
+        <button type="button" data-job="service" aria-pressed="false">Launch a customer-facing service agent on your website</button>
+        <button type="button" data-job="both" aria-pressed="false">Give Agentforce agents Windchill and Jira answers they can trust</button>
+      </div>
+      <div class="verdict-panel" id="job-out" aria-live="polite">
+        <div class="vp-top"><span class="vp-badge" id="job-badge"><span class="glean-word">Glean</span></span><span class="vp-title" id="job-title"></span></div>
+        <div class="vp-cols">
+          <div class="vp-col gl"><span class="who"><span class="glean-word">Glean</span></span><p id="job-gl"></p></div>
+          <div class="vp-col ms"><span class="who">Agentforce</span><p id="job-ms"></p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 TOKENOMICS -->
+<section id="tokenomics" data-glean-id="section-tokenomics">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 · Cost per task</div>
+      <div>
+        <h2 data-glean-id="tokenomics-title">Two very different meters</h2>
+        <p>Agentforce meters the work twice: once for each action an agent takes, and again for each megabyte of non-Salesforce content processed into Data 360. <span class="glean-word">Glean</span>'s seat fee covers connectors and the index, and its model cost depends on which model it routes to and the limits you set. Build a scenario below to see how Agentforce usage adds up.</p>
+      </div>
+    </div>
+    <div class="tok-grid reveal">
+      <div class="panel" data-glean-id="agentforce-calculator">
+        <h3><span class="dot ms"></span> Agentforce spend calculator</h3>
+        <p class="sub">Uses Salesforce's list prices for the Agentforce User License, Flex Credits and Data 360 unstructured processing. Choose a scenario, then adjust.</p>
+        <div class="presets" role="group" aria-label="Scenario presets">
+          <button type="button" data-preset="light" aria-pressed="false">Light use</button>
+          <button type="button" data-preset="everyday" aria-pressed="false">Everyday assistant</button>
+          <button type="button" data-preset="pmo" aria-pressed="true">PMO status agent</button>
+          <button type="button" data-preset="auto" aria-pressed="false">Automation-heavy</button>
+        </div>
+        <div class="meters">
+          <div class="meter" id="m-ent"><span aria-hidden="true" style="color:var(--artifact-gold-mark);font-weight:800">✓</span><span>Agentforce User License <span style="color:var(--artifact-faint)">· access, with usage metered in Flex Credits</span></span><span class="rate">$5 / user / month</span></div>
+          <div class="meter" id="m-fee"><span aria-hidden="true" style="color:var(--artifact-gold-mark);font-weight:800">✓</span><span>Actions <span style="color:var(--artifact-faint)">· 20 Flex Credits each, at $500 per 100K credits</span></span><span class="rate">$0.10 / action</span></div>
+          <div class="meter" id="m-d360"><span aria-hidden="true" style="color:var(--artifact-gold-mark);font-weight:800">✓</span><span>Data 360 processing <span style="color:var(--artifact-faint)">· 150 credits per MB at the base tier, lower at volume</span></span><span class="rate">Metered</span></div>
+          <div class="slider-row"><span>Agent requests per active user per month</span><span class="val" id="v-hours">40</span><input type="range" id="r-hours" min="0" max="150" step="5" value="40" aria-label="Agent requests per active user per month"><small>Questions to Coworker or an employee agent, scheduled runs and agent-to-agent calls all draw on credits.</small></div>
+          <div class="slider-row"><span>Actions per request</span><span class="val" id="v-cost">3</span><input type="range" id="r-cost" min="1" max="10" step="1" value="3" aria-label="Actions per request"><small>One request can trigger several actions, such as a search, a record lookup and a summary. Each one bills 20 credits.</small></div>
+          <div class="slider-row"><span>Users actively using agents</span><span class="val" id="v-storage">80%</span><input type="range" id="r-storage" min="0" max="100" step="5" value="80" aria-label="Share of users actively using agents"></div>
+          <div class="slider-row"><span>Users</span><span class="val" id="v-users">1,000</span><input type="range" id="r-users" min="100" max="20000" step="100" value="1000" aria-label="Users"></div>
+          <div class="slider-row"><span>Non-Salesforce content processed into Data 360 per month</span><span class="val" id="v-gb">50 GB</span><input type="range" id="r-gb" min="0" max="500" step="5" value="50" aria-label="Gigabytes processed into Data 360 per month"><small>New and changed SharePoint, Confluence, Jira and Drive content. Incremental syncs process only what changed, and a new source starts with a full ingest.</small></div>
+        </div>
+        <div class="stackbar" aria-hidden="true"><span class="seg1" id="s1"></span><span class="seg2" id="s2"></span><span class="seg3" id="s3"></span></div>
+        <div class="seg-legend"><span><i class="seg1"></i>User licenses</span><span><i class="seg2"></i>Agent actions</span><span><i class="seg3"></i>Data 360 processing</span></div>
+        <div class="results" data-skip-annotation>
+          <div class="res"><div class="l">Cost per user per month</div><div class="v" id="o-peruser">$33.86</div><div class="n" id="o-list">vs. a $5 license price</div></div>
+          <div class="res"><div class="l">Actions and Data 360</div><div class="v" id="o-over">$28,860</div><div class="n" id="o-overhrs">96,000 actions plus 50 GB processed</div></div>
+          <div class="res hl"><div class="l">Monthly cost</div><div class="v" id="o-total">$33,860</div><div class="n" id="o-annual">$406,320 a year</div></div>
+        </div>
+        <div class="callout"><b>Three details matter on Flex Credits.</b> Unused credits don't roll over, and use beyond your contract bills monthly in arrears. Moving everyone to the $150 add-on makes their agent actions unmetered, at <b id="o-glean">$150,000</b> a month for these users, but ingesting, processing and indexing content in Data 360 still uses credits on every billing plan. In <span class="glean-word">Glean</span>, connecting and indexing the same sources is part of the seat fee.</div>
+      </div>
+
+      <div class="panel" data-glean-id="glean-grounding-cost">
+        <h3><span class="dot gl"></span> What it costs to ground on your content</h3>
+        <p class="sub">Illustrative one-time ingest of 1 TB of documents from SharePoint, Confluence and Jira, at Salesforce list rates with monthly volume tiers</p>
+        <div class="bigstat"><span class="num">$190K</span><span class="lab">in Flex Credits to process 1 TB into Data 360</span></div>
+        <div class="bars" id="tokbars">
+          <div class="bar-row"><span>Text documents</span><div class="bar-track"><div class="bar-fill g" data-w="3"><span class="bar-out"><span class="glean-word">Glean</span> · included in the seat fee</span></div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="28.8"><span class="bar-out ms">Agentforce · $190K</span></div></div></div>
+          <div class="bar-row"><span>Complex files, Intelligent Processing</span><div class="bar-track"><div class="bar-fill g" data-w="3"><span class="bar-out"><span class="glean-word">Glean</span> · included in the seat fee</span></div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Agentforce · $662K</div></div></div>
+        </div>
+        <div class="tok-bridge"><b>Why it shows up on the invoice.</b> Agentforce grounds on content outside Salesforce by ingesting it into Data 360, and Salesforce's rate card meters that processing per megabyte. Files that need Intelligent Processing cost four times as much per megabyte. <span class="glean-word">Glean</span>'s seat fee includes connectors and the hybrid search index, so indexing another source doesn't start a new meter.</div>
+        <div class="minis">
+          <div class="mini"><div class="v">150</div><div class="l">Flex Credits per MB of unstructured content at the base tier</div></div>
+          <div class="mini"><div class="v">30 MB</div><div class="l">of indexing per Coworker seat per month before credits apply</div></div>
+          <div class="mini"><div class="v">35+</div><div class="l">models in <span class="glean-word">Glean</span>, auto-routed to the right price for each task</div></div>
+          <div class="mini"><div class="v">Agent</div><div class="l">level spend limits in <span class="glean-word">Glean</span>, alongside organization, team and user limits</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="why reveal" data-glean-id="token-why">
+      <div><b>Indexing in the seat</b><span>Connectors and the search index are part of <span class="glean-word">Glean</span>'s platform fee, not a separate meter.</span></div>
+      <div><b>Auto-routing</b><span>Simple tasks go to efficient models, and only hard tasks go to frontier models.</span></div>
+      <div><b>An Economy policy</b><span>Admins can prioritize token-efficient models for chosen groups.</span></div>
+      <div><b>Limits by agent</b><span>Cap a busy scheduled agent on its own, so it can't drain a team's budget.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 MODELS -->
+<section id="models" data-glean-id="section-models">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 · Model choice</div>
+      <div>
+        <h2 data-glean-id="models-title">Who chooses the model, and who pays for it?</h2>
+        <p>The best model for a task changes every quarter. <span class="glean-word">Glean</span>'s own testing found that the most expensive model on its cost-quality curve cost 36 times more than the cheapest for a 22% gain in quality. Being able to choose a model per task is a cost lever, not a preference.</p>
+      </div>
+    </div>
+    <div class="models reveal">
+      <div class="panel" data-glean-id="models-ms">
+        <h3><span class="dot ms"></span> Agentforce</h3>
+        <p class="sub">Model options set by admins, inside Salesforce's Trust Layer</p>
+        <div class="model-cloud ms"><span class="chip">Salesforce Default · managed mix</span><span class="chip">Claude on Amazon Bedrock</span><span class="chip">BYO models for prompts</span></div>
+        <ul class="ctrl-list ms">
+          <li><div>Admins pick the reasoning model option for the org and can override it per agent or subagent, <span>but no router sends each task to the cheapest model that can handle it.</span></div></li>
+          <li><div>A standard or custom action bills 20 Flex Credits, <span>so a cheaper model doesn't lower the price of an action.</span></div></li>
+          <li><div>Bring-your-own models run through prompt templates, Apex and custom actions, <span>rather than as the agent's reasoning engine.</span></div></li>
+        </ul>
+      </div>
+      <div class="panel" data-glean-id="models-glean">
+        <h3><span class="dot gl"></span> <span class="glean-word">Glean</span></h3>
+        <p class="sub">Model-agnostic by design, with 35+ open and frontier models</p>
+        <div class="model-cloud gl"><span class="chip">OpenAI</span><span class="chip">Anthropic</span><span class="chip">Google Gemini</span><span class="chip">Amazon Bedrock</span><span class="chip">Open models</span><span class="chip more">+ new releases as they ship</span></div>
+        <ul class="ctrl-list">
+          <li><div>Auto-routing matches each task to a model and reasoning level, <span>so users don't need to be model experts.</span></div></li>
+          <li><div>Admins can hide premium models from pickers <span>while still letting Auto use them when a task needs it.</span></div></li>
+          <li><div>Different teams can get different model access, <span>based on their work and budget.</span></div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="router reveal" data-glean-id="routing-explorer">
+      <div class="router-head"><div class="k">Try it</div><h3>What auto-routing does to the bill</h3><p>Set your mix of tasks and compare sending everything to Claude Opus 5 with routing each task to the model it needs.</p></div>
+      <div class="router-grid">
+        <div class="router-ctrl">
+          <div class="slider-row"><span>Quick lookups <span style="color:var(--artifact-faint)">→ GPT-5.6 Luna</span></span><span class="val" id="rt-q-v">45%</span><input type="range" id="rt-q" min="0" max="100" step="5" value="45" aria-label="Share of quick lookups"></div>
+          <div class="slider-row"><span>Everyday drafting and analysis <span style="color:var(--artifact-faint)">→ Gemini 3.7 Flash</span></span><span class="val" id="rt-e-v">40%</span><input type="range" id="rt-e" min="0" max="100" step="5" value="40" aria-label="Share of everyday tasks"></div>
+          <div class="slider-row"><span>Hard reasoning <span style="color:var(--artifact-faint)">→ Claude Opus 5</span></span><span class="val" id="rt-h-v">15%</span><input type="range" id="rt-h" min="0" max="100" step="5" value="15" aria-label="Share of hard reasoning tasks"><small>The three shares always add up to 100%</small></div>
+          <div class="models-ref">
+            <div class="mr"><span>GPT-5.6 Luna</span><div class="mr-track"><i style="width:2.8%"></i></div><b>$0.08</b><em>Quality 55</em></div>
+            <div class="mr"><span>Gemini 3.7 Flash</span><div class="mr-track"><i style="width:16%"></i></div><b>$0.47</b><em>Quality 61</em></div>
+            <div class="mr"><span>Kimi K3</span><div class="mr-track"><i style="width:30.4%"></i></div><b>$0.90</b><em>Quality 63</em></div>
+            <div class="mr"><span>Claude Opus 5</span><div class="mr-track"><i style="width:100%"></i></div><b>$2.96</b><em>Quality 67</em></div>
+          </div>
+        </div>
+        <div class="router-out">
+          <div class="ro-row"><span>Always Claude Opus 5</span><div class="ro-track"><div class="ro-fill c" id="rt-bar-f" style="width:100%"></div></div><b id="rt-f">$2.96</b></div>
+          <div class="ro-row"><span>Auto-routed by task</span><div class="ro-track"><div class="ro-fill g" id="rt-bar-a"></div></div><b id="rt-a">$0.67</b></div>
+          <div class="ro-save"><span class="num" id="rt-save">77%</span><span>lower average model cost per task</span></div>
+          <div class="ro-month">At 100,000 tasks a month, that's <b id="rt-m-a">$67K</b> instead of <b id="rt-m-f">$296K</b>.</div>
+        </div>
+      </div>
+      <p class="fine">This is illustrative. It uses average cost per task from <span class="glean-word">Glean</span>'s analysis of 1,000 enterprise tasks across 37 model configurations. <span class="glean-word">Glean</span>'s auto-routing chooses per task and may pick other models.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 CONNECTORS -->
+<section id="connectors" data-glean-id="section-connectors">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 · Connectors</div>
+      <div>
+        <h2 data-glean-id="connectors-title">Mapped to a typical enterprise stack</h2>
+        <p>These are systems engineering and operations teams commonly work across. Connector counts matter less than how each of these specific systems connects, and whether its permissions come with it.</p>
+      </div>
+    </div>
+    <div class="conn-legend reveal">
+      <span class="pill native">Native · indexed</span>
+      <span class="pill setup">Data 360 ingest · metered</span>
+      <span class="pill partner">MuleSoft or MCP add-on</span>
+      <span class="pill custom">Custom build · validate</span>
+    </div>
+    <div class="conn reveal" data-glean-id="connector-matrix">
+      <div class="h">System</div><div class="h hide-sm">Agentforce</div><div class="h hide-sm"><span class="glean-word">Glean</span></div>
+
+      <div class="sys" data-glean-id="conn-salesforce">Salesforce CRM<small>Records, Knowledge, Files</small></div>
+      <div class="cell"><span class="pill native">Native · in platform</span><p>Agents act directly on records, Flows and Apex, following profiles, permission sets, sharing and field-level security.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexes standard and custom objects, Knowledge and Files, and mirrors record-level sharing. Sensitive fields are kept out by excluding them from the index.</p></div>
+
+      <div class="sys" data-glean-id="conn-sharepoint">SharePoint &amp; OneDrive<small>Documents, sites, libraries</small></div>
+      <div class="cell"><span class="pill setup">Data 360 ingest</span><p>An admin sets up the SharePoint unstructured connector, refreshed hourly. Inheriting SharePoint permissions is in a closed pilot. Otherwise, access policies are built in Data 360.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexed plus real-time search, scoped to each user's SharePoint permissions.</p></div>
+
+      <div class="sys" data-glean-id="conn-teams">Teams &amp; Outlook<small>Chats, channels, email</small></div>
+      <div class="cell"><span class="pill partner">Beta connector / MuleSoft</span><p>Data 360's Teams connector is in beta, and Outlook content comes in through MuleSoft. Coworker can also run inside Teams as a place to ask questions.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Teams conversations and files plus Outlook mail, permission-aware.</p></div>
+
+      <div class="sys" data-glean-id="conn-jira">Jira<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Data 360 ingest</span><p>A Jira unstructured connector ingests issues, comments and attachments. Jira permissions aren't inherited, so access policies are set up in Data 360. Validate Data Center support in scoping.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Atlassian Cloud and Jira Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-confluence">Confluence<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Data 360 ingest</span><p>The Confluence Cloud connector ingests pages, blog posts, comments and attachments. Inheriting Confluence permissions is listed as coming soon.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Confluence Cloud and Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-ado">Azure DevOps<small>Wikis, work items, repos</small></div>
+      <div class="cell"><span class="pill partner">MuleSoft / custom</span><p>No native Data 360 connector. Reaching it takes MuleSoft, the Ingestion API or an MCP server registered for agents.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Wikis, work items, boards, source files, commits and pull requests. Permissions map through Microsoft Entra ID.</p></div>
+
+      <div class="sys" data-glean-id="conn-windchill">PTC Windchill<small>PLM · engineering documents</small></div>
+      <div class="cell"><span class="pill partner">MuleSoft / custom</span><p>No native Data 360 connector. A MuleSoft flow, the Ingestion API or a custom MCP server has to carry the content, and Windchill access controls have to be rebuilt as policies.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexes Windchill documents and honors Windchill access controls. On-premises instances connect through a proxy or VPN.</p></div>
+
+      <div class="sys" data-glean-id="conn-msproject">Microsoft Project<small>Schedules, plans</small></div>
+      <div class="cell"><span class="pill custom">Validate in scoping</span><p>Project files stored in SharePoint can be ingested with other documents. Plans that live elsewhere need MuleSoft or custom ingestion.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Validated in Scoping</span><p>Project files in SharePoint or OneDrive are indexed. Other sources go through the Indexing API.</p></div>
+
+      <div class="sys" data-glean-id="conn-testlab">Internal systems<small>Proprietary / homegrown</small></div>
+      <div class="cell"><span class="pill custom">Custom integration</span><p>The Data 360 Ingestion API, MuleSoft or an MCP server registered in Agentforce Registry, each with its own access policies to maintain.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Custom Connector Options</span><p>Indexing API, custom connector or MCP.</p></div>
+
+      <div class="sys last" data-glean-id="conn-buildtime">Connector Build &amp; Update Time</div>
+      <div class="cell last" data-glean-id="conn-buildtime-ms"><span class="pill setup">Per-source Data 360 setup</span><p><b>Build:</b> A connection, data lake object, search index and retriever for each source</p><p><b>Updates &amp; Monitoring:</b> Your admins, with credits for every refresh</p></div>
+      <div class="cell last" data-glean-id="conn-buildtime-glean"><span class="pill native">Hours or Days</span><p>+200 Native, Custom w/in Hours or Days</p><p><b>Updates:</b> Automatic</p></div>
+    </div>
+    <div class="conn-take reveal">
+      <div class="take" data-glean-id="conn-take-1"><b>Windchill is the tiebreaker</b><span>For engineering and R&amp;D teams, the PLM system is where answers live. <span class="glean-word">Glean</span> indexes it natively with Windchill access controls. Agentforce needs MuleSoft or a custom integration to reach it.</span></div>
+      <div class="take" data-glean-id="conn-take-2"><b>Indexed once, not ingested and metered</b><span>Agentforce copies non-Salesforce content into Data 360 and bills for processing it. In <span class="glean-word">Glean</span>, one indexed connector serves every team and agent, inside the seat fee.</span></div>
+      <div class="take" data-glean-id="conn-take-3"><b>Permissions arrive with the content</b><span>Agentforce inherits source permissions only for Google shared drives and SharePoint, in a closed pilot. Other sources need policies built in Data 360. <span class="glean-word">Glean</span> mirrors ACLs across every connector.</span></div>
+    </div>
+    <div class="fresh reveal" data-glean-id="freshness-clock">
+      <div class="router-head"><div class="k">Try it</div><h3>An M&amp;A folder is locked down at 9:00 a.m. What can AI still reach?</h3><p>Drag the clock through the day.</p></div>
+      <div class="clock-row"><span class="clock" id="fr-time">9:30 a.m.</span><input type="range" id="fr-t" min="0" max="420" step="15" value="30" aria-label="Time of day"></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot gl"></span> <span class="glean-word">Glean</span></span><div class="fr-track"><div class="fr-fill g" id="fr-g"></div></div><span class="fr-state ok" id="fr-gs">Removed from search, answers and citations</span></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot ms"></span> Agentforce · permission pilot</span><div class="fr-track"><div class="fr-fill c" id="fr-p"></div></div><span class="fr-state" id="fr-ps">Still in results until the next hourly sync</span></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot ms"></span> Agentforce · other ingested copies</span><div class="fr-track"><div class="fr-fill c" id="fr-c"></div></div><span class="fr-state" id="fr-cs">Still readable. Source permissions aren't inherited</span></div>
+      <div class="fr-axis"><span>9 a.m.</span><span>11 a.m.</span><span>1 p.m.</span><span>3 p.m.</span><span>4 p.m.</span></div>
+      <p class="fine"><span class="glean-word">Glean</span> picks up permission changes through webhooks and frequent incremental crawls, usually within minutes, and checks access on every search, Assistant answer and agent run. In Agentforce, content from outside Salesforce is a copy in Data 360 that refreshes on a schedule. Only Google shared drives and SharePoint, in a closed pilot, carry their source permissions into that copy. For other connectors, an admin has to change the Data 360 policy by hand.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 GOVERNANCE -->
+<section id="governance" data-glean-id="section-governance">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 · Governance &amp; security</div>
+      <div>
+        <h2 data-glean-id="governance-title">One set of guardrails, every AI tool</h2>
+        <p>Most IT teams want fewer unvetted AI tools, not more. Agentforce governs Agentforce, and Salesforce sells MuleSoft Agent Fabric separately for agents on other platforms. <span class="glean-word">Glean</span> governs <span class="glean-word">Glean</span>, and it also puts guardrails on Copilot, Claude, ChatGPT and Cursor when they call <span class="glean-word">Glean</span>.</p>
+      </div>
+    </div>
+    <div class="perm-head reveal" data-glean-id="perm-head"><h3>Permission awareness, side by side</h3><p>Both respect permissions. The difference is which sources bring their permissions with them, what happens to copied data and how each agent's identity is set.</p></div>
+    <div class="diffs perm reveal" data-glean-id="perm-compare">
+      <div class="diff-row" data-glean-id="perm-coverage"><div class="lbl"><small>Coverage</small>Which sources respect document permissions</div><div class="ms"><span class="who">Agentforce</span>Salesforce data follows profiles, permission sets, sharing and field-level security. Outside sources inherit permissions only for Google shared drives and SharePoint, in a closed pilot, with Confluence coming soon.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Every connected source. <span class="glean-word">Glean</span> mirrors each system's ACLs, group memberships and role assignments across 275+ connectors.</div></div>
+      <div class="diff-row" data-glean-id="perm-setup"><div class="lbl"><small>Setup</small>How permissions get turned on</div><div class="ms"><span class="who">Agentforce</span>An admin connects each source in Data 360. For connectors that don't inherit permissions, access policies are built and maintained by hand.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Built into every connector. Permissions arrive with the content, so there's no per-source policy work to get wrong.</div></div>
+      <div class="diff-row" data-glean-id="perm-model"><div class="lbl"><small>Access model</small>How access is decided</div><div class="ms"><span class="who">Agentforce</span>Employee agents run as the signed-in user. Customer-facing agents run as a dedicated agent user, with permissions admins grant explicitly.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>One rule everywhere: if a user can't open it in the source, it can't be a search result, AI context or citation.</div></div>
+      <div class="diff-row" data-glean-id="perm-changes"><div class="lbl"><small>Copies</small>What happens after data is read</div><div class="ms"><span class="who">Agentforce</span>Content from sources that aren't zero-copy is ingested and stored in Data 360 and refreshed on a schedule. A permission change reaches that copy at the next sync, or only through a manual policy update if permissions weren't inherited.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Content and permission changes sync through webhooks and incremental crawls, and access is checked again on every search, answer and agent run.</div></div>
+      <div class="diff-row" data-glean-id="perm-hygiene"><div class="lbl"><small>Hygiene</small>Overshared content in the source</div><div class="ms"><span class="who">Agentforce</span>Policies govern what's ingested into Data 360. Finding and fixing overshared files in SharePoint or Drive is left to each source system.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span><span class="glean-word">Glean</span> Protect finds overshared or externally exposed sensitive content and fixes it before AI can surface it. Purview sensitivity labels can keep labeled files out of the index.</div></div>
+      <div class="diff-row" data-glean-id="perm-reach"><div class="lbl"><small>Where it runs</small>The agent's own footprint</div><div class="ms"><span class="who">Agentforce</span>Agents run in Salesforce's cloud, behind the Einstein Trust Layer, with zero data retention agreements for third-party models.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Agents run in <span class="glean-word">Glean</span>'s isolated cloud sandbox, as SaaS or in your own AWS or GCP. The same permission checks apply through <span class="glean-word">Glean</span>'s MCP server for ChatGPT, Claude, Copilot, Cursor and Agentforce.</div></div>
+    </div>
+    <div class="gov reveal">
+      <div class="card" data-glean-id="gov-oversharing"><div class="k">Data</div><h4>Catch oversharing before AI does</h4><p><span class="glean-word">Glean</span> Protect detects overshared or externally exposed sensitive content and fixes it before it appears in search or agent answers. Out-of-the-box policies start working right away.</p><div class="vs"><b>Agentforce:</b> Data 360 governs the copy it ingests. Oversharing in SharePoint or Drive stays with each source system.</div></div>
+      <div class="card" data-glean-id="gov-guardrails"><div class="k">AI security</div><h4>Runtime guardrails on every call</h4><p><span class="glean-word">Glean</span> Protect+ blocks prompt injection, jailbreak attempts, malicious code and toxic content across Assistant, agents and external tool calls.</p><div class="vs"><b>Agentforce:</b> the Einstein Trust Layer masks sensitive data, scores toxicity and keeps an audit trail for AI calls made inside Salesforce.</div></div>
+      <div class="card" data-glean-id="gov-gateway"><div class="k">Shadow AI</div><h4>Govern the tools people already use</h4><p>The <span class="glean-word">Glean</span> MCP Gateway exposes 2,000+ governed tools to Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint. Permissions, policy and audit apply to every call.</p><div class="vs"><b>Why it matters:</b> it gives teams a sanctioned way to stop using personal ChatGPT and Cursor accounts.</div></div>
+      <div class="card" data-glean-id="gov-agents"><div class="k">Agents</div><h4>Agents can't exceed the user</h4><p>Agents follow each user's permissions, so they see only the data and take only the actions that user already has. Admins control who can create, edit and share agents.</p><div class="vs"><b>Agentforce:</b> employee agents follow the user's Salesforce permissions. Customer-facing agents run as an agent user with explicitly granted access.</div></div>
+      <div class="card" data-glean-id="gov-spend"><div class="k">Spend</div><h4>Limits by organization, team, user and agent</h4><p>Choose alert-only or enforced limits, pooled team budgets and approvals for limit increases, with usage visible by department, model and agent.</p><div class="vs"><b>Agentforce:</b> Digital Wallet tracks consumption. Unused credits expire at the end of the term, and overage bills monthly in arrears.</div></div>
+      <div class="card" data-glean-id="gov-hosting"><div class="k">Deployment</div><h4>Your cloud, if you want it</h4><p><span class="glean-word">Glean</span> runs as SaaS or in your own AWS or GCP environment. Single sign-on and mirrored source permissions mean IT doesn't manage new access lists.</p><div class="vs"><b>Agentforce:</b> runs in Salesforce's cloud. Content from outside Salesforce is copied into Data 360 unless it comes from a zero-copy source.</div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- 06 BUILD IT YOURSELF -->
+<section id="build" data-glean-id="section-build">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 · Build it yourself</div>
+      <div>
+        <h2 data-glean-id="build-title">Your agent, your permissions, no IT ticket</h2>
+        <p>Any employee can describe a workflow in plain English, and <span class="glean-word">Glean</span> builds the agent for them. By default the agent runs with the permissions of whoever runs it, so it can only see what that person can already see. IT sets the guardrails once, and after that nobody files a ticket per agent.</p>
+      </div>
+    </div>
+    <div class="diy reveal">
+      <div class="builder" data-glean-id="build-demo">
+        <div class="builder-top"><h3><span class="dot gl"></span> A program manager builds an agent</h3><button type="button" class="btn" id="b-play">▶ Play</button></div>
+        <div class="prompt" aria-live="polite"><span class="who">Described in plain English</span><span id="b-text"></span><span class="caret" id="b-caret"></span></div>
+        <ol class="bsteps" id="b-steps">
+          <li><span class="k">Trigger</span><span class="d">Every Monday, 8:00 a.m.<span>Personal schedule. No admin setup needed.</span></span></li>
+          <li><span class="k">Step 1</span><span class="d">Search Jira for NPI program items updated in the last 7 days<span>Uses the PM's own Jira access</span></span></li>
+          <li><span class="k">Step 2</span><span class="d">Find Windchill documents that changed for the same programs<span>Honors Windchill access controls</span></span></li>
+          <li><span class="k">Step 3</span><span class="d">Check them against the gate checklist in Confluence and flag blockers<span><span class="glean-word">Glean</span> picks the model for this reasoning step</span></span></li>
+          <li><span class="k">Step 4</span><span class="d">Write a one-page summary, cite every source, and send it to me<span>Share it later with the PMO, a department or an IdP group</span></span></li>
+        </ol>
+        <div class="bstatus" id="b-status"></div>
+      </div>
+      <div class="runas" data-glean-id="build-runas">
+        <h3>Same agent, different person</h3>
+        <p class="sub">Run the PM's agent as someone else and watch what it can reach.</p>
+        <div class="seg" role="group" aria-label="Run as">
+          <button type="button" data-as="pm" aria-pressed="true">Run as program manager</button>
+          <button type="button" data-as="bd" aria-pressed="false">Run as BD director</button>
+        </div>
+        <ul class="srcs" id="ra-list">
+          <li data-pm="1" data-bd="1"><div>Jira · NPI program board<small>Shared across the PMO</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="1"><div>Windchill · released design documents<small>Engineering access group</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="0"><div>Confluence · gate review checklist<small>PMO space</small></div><span class="ok">Included</span></li>
+          <li data-pm="0" data-bd="1"><div>SharePoint · acquisition diligence folder<small>Restricted to BD &amp; M&amp;A</small></div><span class="no">No access</span></li>
+        </ul>
+        <div class="note" id="ra-note"><b>The PM's run never sees the diligence folder.</b> The agent didn't need special rules for that, because it inherits each user's existing permissions.</div>
+      </div>
+    </div>
+    <div class="triad reveal" data-glean-id="build-triad">
+      <div class="col" data-glean-id="build-it-once"><div class="k">IT sets once</div><h4>Guardrails, not tickets</h4><ul><li>Who can create and publish agents (on for all employees by default)</li><li>Which tools and actions agents can use</li><li>The widest audience an agent can be shared with</li><li>Optional review before changes to shared agents go live</li><li>Monthly spend limits by team, user or agent</li></ul></div>
+      <div class="col mid" data-glean-id="build-individuals"><div class="k">Employees do on their own</div><h4>Build, run, share</h4><ul><li>Describe a goal in Auto mode, or lay out exact steps in a workflow</li><li>Start from a template and refine it in plain English</li><li>Run on demand, on a personal schedule or when content changes</li><li>Share with teammates, a department or an IdP group</li><li>Invite editors to help build</li></ul></div>
+      <div class="col" data-glean-id="build-enforced"><div class="k">Enforced on every run</div><h4>Security that travels with the user</h4><ul><li>Agents run with the current user's permissions by default</li><li>The same rules apply in Slack and through the API</li><li>Agent access policies can only narrow access, never widen it</li><li>Permission changes in source systems sync automatically</li><li>Protect+ guardrails block prompt injection and unsafe tool use</li></ul></div>
+    </div>
+    <div class="maker reveal" data-glean-id="build-agentforce-builder">
+      <div class="lbl"><small>For comparison</small>What an Agentforce builder needs first</div>
+      <ul>
+        <li>The Manage AI Agents permission, or admin access, to open Agentforce Builder in Setup</li>
+        <li>A Data 360 admin to connect each non-Salesforce source and build its search index and retriever</li>
+        <li>Access policies in Data 360 for every source whose permissions aren't inherited</li>
+        <li>MuleSoft, Apex or a registered MCP server for systems like Windchill and Azure DevOps</li>
+        <li>A sandbox to test in, since agent tests can change data and Data 360 queries still use credits</li>
+        <li>A permission set that gives each group access to the finished agent</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+<!-- 07 ADOPTION -->
+<section id="adoption" data-glean-id="section-adoption">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 · Day-one adoption</div>
+      <div>
+        <h2 data-glean-id="adoption-title">A project per source vs. a product people open every day</h2>
+        <p>Agentforce Coworker turns on quickly for Salesforce users and their CRM data. Each source outside Salesforce is then its own Data 360 project to connect, ingest, index, govern and pay to process. With <span class="glean-word">Glean</span>, every employee gets search and an assistant as soon as sources connect, and teams add agents from there.</p>
+      </div>
+    </div>
+    <div class="lanes reveal">
+      <div class="lane ms" data-glean-id="lane-ms">
+        <div class="lane-head"><h3><span class="dot ms"></span> Agentforce · repeated for each new source</h3><span>Value outside CRM arrives one source at a time</span></div>
+        <div class="steps s6">
+          <div class="st"><b>1</b>License users and turn on Coworker or Agentforce</div>
+          <div class="st"><b>2</b>Provision Data 360 and connect the source</div>
+          <div class="st"><b>3</b>Map it to a data model and build a search index</div>
+          <div class="st"><b>4</b>Create a retriever and add it to each agent</div>
+          <div class="st"><b>5</b>Build access policies if permissions aren't inherited</div>
+          <div class="st"><b>6</b>Watch Flex Credit and Data 360 usage in Digital Wallet</div>
+        </div>
+        <div class="loop">↻ Each new source repeats steps 2–6.</div>
+      </div>
+      <div class="lane gl" data-glean-id="lane-glean">
+        <div class="lane-head"><h3><span class="dot gl"></span> <span class="glean-word">Glean</span> · set up once</h3><span>Every employee sees value as soon as sources connect</span></div>
+        <div class="steps s3">
+          <div class="st"><b>Weeks 1–2</b>Connect sources with SSO and permissions</div>
+          <div class="st"><b>Day one for users</b>Everyone searches and asks across systems</div>
+          <div class="st"><b>Ongoing</b>Teams build agents in plain language, governed from one console</div>
+        </div>
+        <div class="loop">→ New agents reuse the connectors and guardrails already in place.</div>
+      </div>
+    </div>
+    <div class="proof reveal" data-glean-id="adoption-proof">
+      <div class="p"><div class="v" data-count="140" data-suffix="K">140K</div><div class="l">users at a global automaker, from 0 to company-wide in 90 days</div></div>
+      <div class="p"><div class="v">80–90%</div><div class="l">weekly active use at the same automaker</div></div>
+      <div class="p"><div class="v" data-count="6" data-suffix="">6</div><div class="l">average queries per user per day across <span class="glean-word">Glean</span> customers</div></div>
+      <div class="p"><div class="v" data-count="40" data-suffix="%">40%</div><div class="l">DAU/MAU across <span class="glean-word">Glean</span> customers, vs. 10–20% for typical SaaS</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 TOGETHER -->
+<section id="together" data-glean-id="section-together">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 · Better together</div>
+      <div>
+        <h2 data-glean-id="together-title">Already standardizing on Salesforce? Keep Agentforce.</h2>
+        <p><span class="glean-word">Glean</span> doesn't have to replace Agentforce. Agentforce agents can call external MCP servers, so an admin can register <span class="glean-word">Glean</span>'s remote MCP server and give agents <span class="glean-word">Glean</span>'s connectors, permissions and index without ingesting each source into Data 360. <span class="glean-word">Glean</span> also indexes Salesforce, so employees who never open the CRM still get account context, with record-level sharing respected.</p>
+      </div>
+    </div>
+    <div class="flow reveal" data-glean-id="together-flow">
+      <div class="step"><div class="n">1</div><div class="line"></div><h4>Confirm <span class="glean-word">Glean</span> MCP is on</h4><p><span class="glean-word">Glean</span>'s MCP and OAuth servers are on by default. An admin confirms the server is on and approves Agentforce as an OAuth client if needed.</p></div>
+      <div class="step"><div class="n">2</div><div class="line"></div><h4>Register the server</h4><p>A Salesforce admin adds your <span class="glean-word">Glean</span> MCP server URL in Agentforce Registry and allowlists the tools agents can use.</p></div>
+      <div class="step"><div class="n">3</div><div class="line"></div><h4>Add tools to agents</h4><p>Builders add <span class="glean-word">Glean</span> search, chat and document reading to an agent's subagents from the Asset Library.</p></div>
+      <div class="step"><div class="n">4</div><div class="line"></div><h4>Ask across systems</h4><p>With per-user OAuth, each person's <span class="glean-word">Glean</span> permissions carry through, and the agent calls <span class="glean-word">Glean</span> when a task needs context from outside Salesforce.</p></div>
+    </div>
+    <div class="together-note reveal">
+      <div class="ov" data-glean-id="together-ms"><div class="k">Agentforce keeps</div><h4>CRM actions and customer-facing agents</h4><p>Flows, Apex and record updates inside the org, plus service agents on Messaging and web chat.</p></div>
+      <div class="ov diff" data-glean-id="together-glean"><div class="k"><span class="glean-word">Glean</span> adds</div><h4>Reach, context and guardrails</h4><p>Windchill, Jira and Confluence Data Center, Azure DevOps and SharePoint, indexed once with their permissions, plus Protect+ guardrails on every call.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 QUESTIONS -->
+<section id="questions" data-glean-id="section-questions">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">09 · Pressure test</div>
+      <div>
+        <h2 data-glean-id="questions-title">Six questions to settle "they're the same"</h2>
+        <p>Ask both vendors the same questions about your own systems.</p>
+      </div>
+    </div>
+    <div class="qs-bar reveal"><button type="button" class="btn ghost" id="qs-all">Reveal all of <span class="glean-word">Glean</span>'s answers</button></div>
+    <div class="qs reveal">
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-budget"><b>What will a month of agent work cost at our scale?</b><span>How many actions does a typical request trigger, and how many credits will Data 360 use to ingest and re-index our content?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Connectors and indexing are in the seat fee. Model usage is auto-routed to cost-effective models, with limits by organization, team, user and agent.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-models"><b>Who decides which model answers?</b><span>Can each task go to the cheapest model that can handle it, and does that lower what we pay?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>You decide. 35+ models are auto-routed by task, and admins can hide premium models or apply an Economy policy to any group.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-windchill"><b>How does Windchill content get in, and who maintains it?</b><span>Which MuleSoft flow or MCP server, who hosts it, and how do Windchill permissions carry over?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Through a native <span class="glean-word">Glean</span> connector that indexes Windchill documents and honors Windchill access controls. <span class="glean-word">Glean</span> builds and maintains it.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-perms"><b>Which of our sources keep their permissions?</b><span>For each source outside Salesforce, are permissions inherited? If not, who builds and maintains the Data 360 policies?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>All of them. <span class="glean-word">Glean</span> mirrors ACLs, groups and roles across every connector and checks access again on every search, answer and agent run.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-shadow"><b>How does this reduce shadow AI?</b><span>Does it govern only Agentforce agents, or also the ChatGPT, Copilot and Cursor use already happening?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>The <span class="glean-word">Glean</span> MCP Gateway governs tool calls from Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint, with Protect+ guardrails on every call.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-self-serve"><b>Can a PM build and share an agent this afternoon without filing a ticket?</b><span>And will that agent see only what each person running it is allowed to see?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Yes, when agent creation is on, which is the default. The agent runs with each person's own permissions.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- 10 NEXT -->
+<section id="next" data-glean-id="section-next">
+  <div class="wrap">
+    <div class="cta reveal" data-glean-id="cta">
+      <div>
+        <div class="eyebrow" style="color:var(--artifact-gold-mark)">Proposed next step</div>
+        <h2 data-glean-id="cta-title">Same questions. Both platforms. Measured.</h2>
+        <p>Run a short side-by-side on your own real questions, and let the results decide.</p>
+        <ul>
+          <li>3–5 questions that span Salesforce, Jira, Confluence, SharePoint and Windchill</li>
+          <li>Connect exactly the same sources in both, then score correctness, citations, permissions and time to answer</li>
+          <li>Compare total cost per answer, including Flex Credits and Data 360 processing, plus the spend controls each platform offers</li>
+        </ul>
+      </div>
+      <div class="contact" data-glean-id="cta-contact">
+        <div class="k">Start the conversation</div>
+        <div class="nm" id="ae-name">Your <span class="glean-word">Glean</span> account team</div>
+        <div id="ae-title">Strategic Accounts, <span class="glean-word">Glean</span></div>
+        <div style="margin-top:10px" id="ae-email-wrap" hidden><a id="ae-email" href="#"></a></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer data-glean-id="footer">
+  <div class="wrap">
+    <p><b>Notes and sources.</b> Prepared by <span class="glean-word">Glean</span>, December 2026. Agentforce list prices, buying models, credit rollover and overage terms come from Salesforce's <a href="https://www.salesforce.com/agentforce/pricing/" target="_blank" rel="noopener">Agentforce pricing</a> page and the <a href="https://www.salesforce.com/en-us/wp-content/uploads/sites/4/assets/pdf/agentforce/Flex-Credits-Rate-Card-11.3.2026.pdf" target="_blank" rel="noopener">Flex Credits rate card</a> (November 2026), which also sets the Data 360 Unstructured and Intelligent Processing multipliers. Coworker pricing, included indexing and Data 360 billing come from <a href="https://www.salesforce.com/agentforce/coworker/" target="_blank" rel="noopener">Agentforce Coworker</a>, the <a href="https://developer.salesforce.com/docs/data/agentforce-coworker/guide/agentforce-coworker-billing-considerations.html" target="_blank" rel="noopener">Coworker billing considerations</a> and the <a href="https://help.salesforce.com/s/articleView?id=005388192&amp;language=en_US&amp;type=1" target="_blank" rel="noopener">Coworker enablement FAQ</a>. Permission inheritance for outside sources comes from the <a href="https://help.salesforce.com/s/articleView?id=005387735&amp;language=en_US&amp;type=1" target="_blank" rel="noopener">Coworker FAQ</a>. Model options come from Salesforce's <a href="https://developer.salesforce.com/docs/ai/agentforce/guide/supported-models.html" target="_blank" rel="noopener">Agentforce models</a> guide, and Trust Layer details from the <a href="https://developer.salesforce.com/docs/ai/agentforce/guide/trust.html" target="_blank" rel="noopener">Trust Layer</a> documentation. Connector details come from the <a href="https://www.salesforce.com/data/connectivity/data-cloud-connectors/" target="_blank" rel="noopener">Data 360 connectors directory</a> and Salesforce's <a href="https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-microsoftsharepoint-udlo.html" target="_blank" rel="noopener">SharePoint</a>, <a href="https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-create-confluence-unstructured-udlo.html" target="_blank" rel="noopener">Confluence</a> and <a href="https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-jira-unstructured-connector.html" target="_blank" rel="noopener">Jira</a> connector guides. MCP registration comes from Salesforce's guide to <a href="https://www.salesforce.com/blog/connect-agentforce-external-mcp-servers" target="_blank" rel="noopener">connecting Agentforce to external MCP servers</a>, and agent testing from the <a href="https://developer.salesforce.com/docs/ai/agentforce/guide/testing-api-get-started.html" target="_blank" rel="noopener">Agentforce Testing API</a> guide. Salesforce's products and pricing change often, so confirm current terms and connector status with your Salesforce account team.</p>
+    <p>The calculator is illustrative. It uses USD list prices, applies Data 360 volume tiers in steps within a calendar month, treats 1 GB as 1,024 MB and assumes even usage across active users. It excludes Salesforce cloud licenses, Data 360 queries and other usage types, prompt-template and voice credits, Coworker's included indexing, negotiated discounts and Data Services Credit contracts. It isn't a forecast or a quote. <span class="glean-word">Glean</span>'s seat-fee inclusions come from the <a href="https://docs.glean.com/glean-core-suite-pricing" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Core Suite</a> pricing page. Model figures come from a <span class="glean-word">Glean</span> cost-quality analysis of 37 model configurations, and results vary by workload and model mix. <span class="glean-word">Glean</span> permission details come from <span class="glean-word">Glean</span>'s <a href="https://docs.glean.com/security/security-principles" target="_blank" rel="noopener">core security principles</a>, <a href="https://docs.glean.com/administration/search/access-verification" target="_blank" rel="noopener">access verification</a>, <a href="https://docs.glean.com/connectors/native/salesforce/about" target="_blank" rel="noopener">Salesforce connector</a> and <a href="https://docs.glean.com/administration/platform/mcp/security" target="_blank" rel="noopener">MCP security</a> documentation. Governance and spend-control details come from <span class="glean-word">Glean</span>'s documentation on <a href="https://docs.glean.com/administration/management/usage/set-usage-limits-and-alerts" target="_blank" rel="noopener">usage limits</a>, <a href="https://docs.glean.com/administration/protect/overview" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Protect</a>, the <a href="https://docs.glean.com/administration/platform/mcp/mcp-gateway" target="_blank" rel="noopener">MCP Gateway</a>, <a href="https://docs.glean.com/agents/concepts/sharing-permissions" target="_blank" rel="noopener">agent sharing and permissions</a> and <a href="https://docs.glean.com/administration/managing-agents/agent-access" target="_blank" rel="noopener">agent access</a>. The builder demo and run-as example use illustrative sample data. Adoption figures are customer-reported or <span class="glean-word">Glean</span> platform averages.</p>
+    <p>No customer logos or customer data are used. System names are representative examples of a typical enterprise stack. Final connector scope is confirmed during technical review.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reveal on scroll
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) { els.forEach(function(e){e.classList.add('in');}); }
+  else {
+    var io = new IntersectionObserver(function(entries){ entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target);} }); }, {threshold:.12});
+    els.forEach(function(e){ io.observe(e); });
+  }
+  // Token bars
+  function fillBars(){ document.querySelectorAll('#tokbars .bar-fill').forEach(function(b){ b.style.width = b.getAttribute('data-w') + '%'; }); }
+  var tb = document.getElementById('tokbars');
+  if (reduce || !('IntersectionObserver' in window)) fillBars();
+  else { var io2 = new IntersectionObserver(function(en){ if(en[0].isIntersecting){ fillBars(); io2.disconnect(); } }, {threshold:.3}); io2.observe(tb); }
+  // Nav active state
+  var links = Array.prototype.slice.call(document.querySelectorAll('#navlinks a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function onScroll(){
+    var y = window.scrollY + 120, idx = -1;
+    secs.forEach(function(s,i){ if(s && s.offsetTop <= y) idx = i; });
+    links.forEach(function(a,i){ a.classList.toggle('active', i===idx); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  // Calculator (Agentforce: $5 user license + Flex Credit actions + Data 360 unstructured processing)
+  var $ = function(id){ return document.getElementById(id); };
+  var plan = {seat:5, action:0.10, addon:150, credit:0.005};
+  var tiers = [[300000,150],[1500000,120],[12500000,60],[Infinity,30]];
+  var rH=$('r-hours'), rS=$('r-storage'), rU=$('r-users'), rC=$('r-cost'), rG=$('r-gb');
+  var presets = {
+    light:{hours:10, storage:40, gb:10},
+    everyday:{hours:25, storage:60, gb:25},
+    pmo:{hours:40, storage:80, gb:50},
+    auto:{hours:100, storage:90, gb:150}
+  };
+  function fmtMoney(n){ return n===0 ? '$0' : '$' + (n>=100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)); }
+  function d360Credits(mb){
+    var credits = 0, prev = 0, rem = mb;
+    for (var i = 0; i < tiers.length && rem > 0; i++){
+      var cap = (tiers[i][0] - prev) / tiers[i][1], use = Math.min(rem, cap);
+      credits += use * tiers[i][1]; rem -= use; prev = tiers[i][0];
+    }
+    return credits;
+  }
+  function calc(){
+    var users = parseInt(rU.value,10), reqs = parseInt(rH.value,10), share = parseInt(rS.value,10), apr = parseInt(rC.value,10), gb = parseInt(rG.value,10);
+    var seats = plan.seat*users;
+    var active = Math.round(users*share/100), actions = active*reqs*apr, actCost = actions*plan.action;
+    var d360 = d360Credits(gb*1024)*plan.credit;
+    var usage = actCost + d360, total = seats+usage;
+    $('v-hours').textContent = reqs;
+    $('v-storage').textContent = share + '%';
+    $('v-users').textContent = users.toLocaleString('en-US');
+    $('v-cost').textContent = apr;
+    $('v-gb').textContent = gb + ' GB';
+    $('o-peruser').textContent = fmtMoney(total/users);
+    $('o-list').textContent = 'vs. a $5 license price';
+    $('o-over').textContent = fmtMoney(usage);
+    $('o-overhrs').textContent = actions.toLocaleString('en-US') + ' actions plus ' + gb + ' GB processed';
+    $('o-total').textContent = fmtMoney(total);
+    $('o-annual').textContent = fmtMoney(total*12) + ' a year';
+    $('o-glean').textContent = fmtMoney(users*plan.addon);
+    var tot = total||1;
+    $('s1').style.width=(seats/tot*100)+'%'; $('s2').style.width=(actCost/tot*100)+'%'; $('s3').style.width=(d360/tot*100)+'%';
+  }
+  function applyPreset(k){
+    var p = presets[k]; rH.value=p.hours; rS.value=p.storage; rG.value=p.gb;
+    document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-preset')===k ? 'true':'false'); });
+    calc();
+  }
+  document.querySelectorAll('.presets button').forEach(function(b){ b.addEventListener('click', function(){ applyPreset(b.getAttribute('data-preset')); }); });
+  [rH,rS,rG].forEach(function(e){ e.addEventListener('input', function(){ clearPreset(); calc(); }); });
+  rC.addEventListener('input', calc);
+  rU.addEventListener('input', calc);
+  function clearPreset(){ document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed','false'); }); }
+  applyPreset('pmo');
+
+  window.gleanArtifact = window.gleanArtifact || {};
+  window.gleanArtifact.revealElement = function(id){
+    var el = document.querySelector('[data-glean-id="'+id+'"]');
+    if (!el) return Promise.resolve();
+    var r = el.closest('.reveal') || (el.classList.contains('reveal') ? el : null);
+    if (r) r.classList.add('in');
+    el.querySelectorAll('.reveal').forEach(function(x){ x.classList.add('in'); });
+    if (el.querySelector('#tokbars') || el.id==='tokbars' || el.closest('[data-glean-id="glean-grounding-cost"]')) fillBars();
+    return Promise.resolve();
+  };
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var text = "Every Monday at 8, check Jira and Windchill for NPI program items that changed last week, flag anything blocking the next gate review, and send me a summary with sources.";
+  var tEl = document.getElementById('b-text'), steps = document.querySelectorAll('#b-steps li'), status = document.getElementById('b-status'), btn = document.getElementById('b-play'), caret = document.getElementById('b-caret');
+  var timers = [];
+  function clear(){ timers.forEach(clearTimeout); timers = []; }
+  function showAll(){ tEl.textContent = text; steps.forEach(function(li){ li.classList.add('on'); }); status.innerHTML = '<b>✓ Agent ready</b> · built in plain English, with no IT ticket'; caret.style.display='none'; btn.textContent = '↻ Replay'; }
+  function play(){
+    clear(); tEl.textContent = ''; status.textContent = ''; caret.style.display='inline-block';
+    steps.forEach(function(li){ li.classList.remove('on'); });
+    if (reduce) { showAll(); return; }
+    btn.textContent = '■ Playing';
+    var i = 0;
+    (function type(){ if (i <= text.length) { tEl.textContent = text.slice(0, i); i += 2; timers.push(setTimeout(type, 18)); } else {
+      status.textContent = 'Glean is drafting the steps…';
+      steps.forEach(function(li, k){ timers.push(setTimeout(function(){ li.classList.add('on'); }, 350 + k*380)); });
+      timers.push(setTimeout(showAll, 350 + steps.length*380 + 200));
+    } })();
+  }
+  btn.addEventListener('click', play);
+  showAll();
+  var started = false;
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(en){ if (en[0].isIntersecting && !started) { started = true; play(); io.disconnect(); } }, {threshold:.5});
+    io.observe(document.querySelector('[data-glean-id="build-demo"]'));
+  }
+  var notes = {
+    pm: '<b>The PM\u2019s run never sees the diligence folder.</b> The agent didn\u2019t need special rules for that, because it inherits each user\u2019s existing permissions.',
+    bd: '<b>The BD director sees diligence files but not the PMO checklist.</b> Same agent, same steps. Each run follows the permissions of the person running it.'
+  };
+  function setAs(who){
+    document.querySelectorAll('.seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-as')===who ? 'true' : 'false'); });
+    document.querySelectorAll('#ra-list li').forEach(function(li){
+      var ok = li.getAttribute('data-'+who) === '1', pill = li.querySelector('span:last-child');
+      li.classList.toggle('locked', !ok); pill.className = ok ? 'ok' : 'no'; pill.textContent = ok ? 'Included' : 'No access';
+    });
+    document.getElementById('ra-note').innerHTML = notes[who];
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){ b.addEventListener('click', function(){ setAs(b.getAttribute('data-as')); }); });
+  setAs('pm');
+  window.addEventListener('beforeprint', showAll);
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* Full-width title fit */
+  var title = $('fit-title');
+  function fit(){
+    if (!title) return;
+    title.style.fontSize = '100px';
+    var p = title.parentElement, cs = getComputedStyle(p);
+    var avail = p.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    var w = title.getBoundingClientRect().width;
+    if (w > 0) title.style.fontSize = Math.max(28, Math.min(360, 100 * avail * 0.97 / w)) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  var rule = document.querySelector('.title-rule');
+  if (rule) { if (reduce) rule.classList.add('in'); else setTimeout(function(){ rule.classList.add('in'); }, 120); }
+
+  /* Reading progress */
+  var nav = document.querySelector('.topnav');
+  if (nav) {
+    var bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden','true'); nav.appendChild(bar);
+    var onP = function(){ var h = document.documentElement.scrollHeight - window.innerHeight; bar.style.width = (h > 0 ? Math.min(100, window.scrollY / h * 100) : 0) + '%'; };
+    window.addEventListener('scroll', onP, {passive:true}); onP();
+  }
+
+  /* Job picker */
+  var jobs = {
+    gate: {v:'gl', t:'Glean leads', h:'One answer across Jira, Windchill and Confluence',
+      gl:'Native connectors for all three, including Windchill, with each user\u2019s permissions enforced. A PM can ask today or schedule it as a weekly agent.',
+      ms:'Jira and Confluence can be ingested into Data 360, metered per megabyte, with access policies built by hand. Windchill has no native Data 360 connector, so it needs MuleSoft or a custom MCP server first.'},
+    assistant: {v:'gl', t:'Glean leads', h:'Value in week one, including for people who never open Salesforce',
+      gl:'Search and Assistant work as soon as sources connect, Salesforce included. PMs can build their own agents within their permissions.',
+      ms:'Coworker starts from the CRM for licensed users. Program data outside Salesforce has to be ingested, indexed and governed in Data 360 before the assistant can use it.'},
+    shadow: {v:'gl', t:'Glean leads', h:'Govern the AI tools people already use',
+      gl:'The MCP Gateway gives Copilot, Claude, ChatGPT, Cursor and Gemini a governed endpoint. Protect+ guardrails and spend limits apply to every call.',
+      ms:'Agentforce governs Agentforce. Extending policy to other AI platforms takes MuleSoft Agent Fabric, which is sold separately.'},
+    crm: {v:'ms', t:'Agentforce leads', h:'Acting on Salesforce records and Flows',
+      gl:'Glean can read Salesforce with each user\u2019s access and update opportunities through its Salesforce tools, but it doesn\u2019t run inside your Flows and Apex.',
+      ms:'A natural fit. Agentforce agents run inside the org and act through Flows, Apex and standard actions, within the user\u2019s own Salesforce permissions.'},
+    service: {v:'ms', t:'Agentforce leads', h:'A customer-facing agent on your website',
+      gl:'Glean is built for employees. It can supply the knowledge a service team needs, but it isn\u2019t a customer-facing chat channel.',
+      ms:'Built for it. Service agents run as a dedicated agent user on Messaging and web chat, priced per action or per conversation.'},
+    both: {v:'both', t:'Better together', h:'Keep Agentforce, and add Glean as an MCP server',
+      gl:'Glean\u2019s MCP server gives Agentforce agents permission-aware search, chat and document reading across Windchill, Jira, Confluence and SharePoint, without a Data 360 ingest for each.',
+      ms:'Agents stay in Salesforce. An admin registers Glean in Agentforce Registry and allowlists its tools, and each user authorizes with OAuth.'}
+  };
+  var out = $('job-out');
+  function setJob(k, animate){
+    var j = jobs[k]; if (!j) return;
+    document.querySelectorAll('#jobs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-job') === k ? 'true' : 'false'); });
+    var apply = function(){
+      var b = $('job-badge'); b.textContent = j.t; b.className = 'vp-badge ' + j.v;
+      $('job-title').textContent = j.h; $('job-gl').textContent = j.gl; $('job-ms').textContent = j.ms;
+      out.classList.remove('swap');
+    };
+    if (animate && !reduce) { out.classList.add('swap'); setTimeout(apply, 160); } else apply();
+  }
+  document.querySelectorAll('#jobs button').forEach(function(b){ b.addEventListener('click', function(){ setJob(b.getAttribute('data-job'), true); }); });
+  setJob('gate', false);
+
+  /* Routing explorer */
+  var C = {q:0.0819, e:0.4748, h:2.9605};
+  var rq = $('rt-q'), re = $('rt-e'), rh = $('rt-h');
+  function money(n){ return n >= 1000 ? '$' + Math.round(n/1000).toLocaleString('en-US') + 'K' : '$' + n.toFixed(2); }
+  function balance(changed){
+    var vals = {q:+rq.value, e:+re.value, h:+rh.value};
+    var others = ['q','e','h'].filter(function(x){ return x !== changed; });
+    var rest = 100 - vals[changed], sumO = vals[others[0]] + vals[others[1]];
+    if (sumO === 0) { vals[others[0]] = rest; vals[others[1]] = 0; }
+    else { var a = Math.round(rest * vals[others[0]] / sumO / 5) * 5; vals[others[0]] = a; vals[others[1]] = rest - a; }
+    rq.value = vals.q; re.value = vals.e; rh.value = vals.h;
+  }
+  function route(){
+    var q = +rq.value, e = +re.value, h = +rh.value;
+    $('rt-q-v').textContent = q + '%'; $('rt-e-v').textContent = e + '%'; $('rt-h-v').textContent = h + '%';
+    var auto = (q*C.q + e*C.e + h*C.h)/100, front = C.h;
+    $('rt-a').textContent = money(auto); $('rt-f').textContent = money(front);
+    $('rt-bar-a').style.width = (auto/front*100) + '%';
+    $('rt-save').textContent = Math.round((1 - auto/front)*100) + '%';
+    $('rt-m-a').textContent = money(auto*100000); $('rt-m-f').textContent = money(front*100000);
+  }
+  [['q',rq],['e',re],['h',rh]].forEach(function(p){ p[1].addEventListener('input', function(){ balance(p[0]); route(); }); });
+  route();
+
+  /* Freshness clock */
+  var ft = $('fr-t');
+  function clock(m){ var mins = 9*60 + m, h = Math.floor(mins/60), mm = mins % 60, ap = h >= 12 ? 'p.m.' : 'a.m.', hh = h > 12 ? h - 12 : h; return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap; }
+  function fresh(){
+    var m = +ft.value, pct = m/420*100;
+    $('fr-time').textContent = clock(m);
+    $('fr-g').style.width = pct + '%'; $('fr-p').style.width = pct + '%'; $('fr-c').style.width = pct + '%';
+    var gs = $('fr-gs');
+    if (m < 15) { gs.textContent = 'Picking up the change'; gs.className = 'fr-state maybe'; }
+    else { gs.textContent = 'Removed from search, answers and citations'; gs.className = 'fr-state ok'; }
+    var ps = $('fr-ps');
+    if (m < 60) { ps.textContent = 'Still in results until the next hourly sync'; ps.className = 'fr-state'; }
+    else { ps.textContent = 'Removed after the sync'; ps.className = 'fr-state ok'; }
+    var cs = $('fr-cs');
+    if (m < 360) { cs.textContent = 'Still readable. Source permissions aren\u2019t inherited'; cs.className = 'fr-state'; }
+    else { cs.textContent = 'Still readable until an admin updates the policy'; cs.className = 'fr-state maybe'; }
+  }
+  ft.addEventListener('input', fresh); fresh();
+
+  /* Pressure-test reveal */
+  var qs = document.querySelectorAll('button.q');
+  qs.forEach(function(b){ b.addEventListener('click', function(){ b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); syncAll(); }); });
+  var all = $('qs-all');
+  function syncAll(){ var open = Array.prototype.every.call(qs, function(b){ return b.getAttribute('aria-expanded') === 'true'; }); all.textContent = open ? 'Hide Glean\u2019s answers' : 'Reveal all of Glean\u2019s answers'; return open; }
+  all.addEventListener('click', function(){ var open = syncAll(); qs.forEach(function(b){ b.setAttribute('aria-expanded', open ? 'false' : 'true'); }); syncAll(); });
+
+  /* Count-up stats */
+  var counters = document.querySelectorAll('[data-count]');
+  function runCount(el){
+    var target = +el.getAttribute('data-count'), suf = el.getAttribute('data-suffix') || '';
+    if (reduce) { el.textContent = target + suf; return; }
+    var t0 = null, dur = 450;
+    function step(ts){ if (!t0) t0 = ts; var p = Math.min(1, (ts - t0)/dur), v = Math.round(target * (1 - Math.pow(1 - p, 3))); el.textContent = v + suf; if (p < 1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function(en){ en.forEach(function(e){ if (e.isIntersecting) { runCount(e.target); io.unobserve(e.target); } }); }, {threshold:.6});
+    counters.forEach(function(c){ io.observe(c); });
+  }
+
+  window.addEventListener('beforeprint', function(){
+    if (rule) rule.classList.add('in');
+    qs.forEach(function(b){ b.setAttribute('aria-expanded','true'); });
+    counters.forEach(function(c){ c.textContent = c.getAttribute('data-count') + (c.getAttribute('data-suffix') || ''); });
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  function wrap(root){
+    if(!root) return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),nodes=[],t;
+    while((t=w.nextNode())){ if(/\bGlean\b/.test(t.nodeValue) && !(t.parentNode.closest && t.parentNode.closest('.glean-word'))) nodes.push(t); }
+    nodes.forEach(function(node){
+      var f=document.createDocumentFragment(); node.nodeValue.split(/(\bGlean\b)/).forEach(function(seg){
+        if(seg==='Glean'){ var sp=document.createElement('span'); sp.className='glean-word'; sp.textContent='Glean'; f.appendChild(sp); }
+        else if(seg) f.appendChild(document.createTextNode(seg));
+      }); node.parentNode.replaceChild(f,node);
+    });
+  }
+  var targets=['job-out','qs-all','b-status','ra-note'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+  targets.forEach(function(el){
+    wrap(el);
+    new MutationObserver(function(){ wrap(el); }).observe(el,{childList:true,subtree:true,characterData:true});
+  });
+})();
+</script>
+<script>
+/* Per-AE contact card: add ?ae=First%20Last&email=first.last@glean.com&title=Strategic%20Account%20Executive to the link */
+(function(){
+  var p=new URLSearchParams(window.location.search);
+  function clean(v,max){ return (v||'').replace(/[<>]/g,'').trim().slice(0,max); }
+  var name=clean(p.get('ae'),60), title=clean(p.get('title'),80), email=clean(p.get('email'),100).toLowerCase();
+  var nm=document.getElementById('ae-name'), tt=document.getElementById('ae-title'), ew=document.getElementById('ae-email-wrap'), ea=document.getElementById('ae-email');
+  if(name && nm){ nm.textContent=name; if(tt){ tt.textContent=(title||'Strategic Account Executive')+', '; var g=document.createElement('span'); g.className='glean-word'; g.textContent='Glean'; tt.appendChild(g); } }
+  if(/^[a-z0-9._%+-]+@glean\.com$/.test(email) && ea && ew){ ea.href='mailto:'+email; ea.textContent=email; ew.hidden=false; }
+})();
+</script>
+</body>
+</html>
