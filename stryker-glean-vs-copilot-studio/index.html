@@ -470,6 +470,17 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
 .conn .cell p b{color:var(--artifact-ink);font-weight:650}
 </style>
 <style>@page { size: auto !important; }</style>
+<style>
+.native-head{display:block;margin-top:36px;padding:22px 24px;border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line));border-left:4px solid var(--artifact-gold-mark);border-radius:14px;background:var(--artifact-surface);color:var(--artifact-ink);text-decoration:none;box-shadow:var(--artifact-shadow);transition:transform .2s ease}
+.native-head:hover{transform:translateY(-2px)}
+.native-head .nh-kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+.native-head .nh-title{display:block;margin-top:8px;font-size:clamp(22px,2.6vw,30px);font-weight:750;line-height:1.2;letter-spacing:-.015em;color:var(--artifact-ink)}
+.native-head .nh-sub{display:block;margin-top:8px;font-size:16px;color:var(--artifact-muted)}
+.native-head .nh-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.native-head .nh-chips span{font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--artifact-gold-mark) 14%,var(--artifact-surface));color:var(--artifact-ink);border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 35%,var(--artifact-line))}
+.native-head + .score{margin-top:20px}
+@media (prefers-reduced-motion: reduce){.native-head{transition:none}.native-head:hover{transform:none}}
+</style>
 </head>
 <body>
 <nav class="topnav" data-glean-id="topnav" aria-label="Page sections">
@@ -497,6 +508,12 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
   </div>
   <div class="wrap">
     <p class="lede" data-glean-id="hero-lede">Copilot Studio is a <strong>toolkit</strong> your makers use to build agents, one use case at a time. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
+    <a class="native-head" href="#connectors" data-glean-id="hero-native-connectors">
+      <span class="nh-kicker">Native connectors</span>
+      <span class="nh-title">Native connectors to the systems Stryker runs on, with no custom builds to maintain</span>
+      <span class="nh-sub">275+ permission-aware connectors, including native Windchill, Jira, Confluence and Azure DevOps.</span>
+      <span class="nh-chips"><span>PTC Windchill</span><span>Jira</span><span>Confluence</span><span>Azure DevOps</span><span>SharePoint &amp; OneDrive</span><span>Teams &amp; Outlook</span></span>
+    </a>
     <div class="score" data-glean-id="hero-scoreboard">
       <a href="#tokenomics" data-glean-id="score-cost"><span class="n">01</span><span class="t">Cost you can cap</span><span class="d">Per-user and per-team spend limits, instead of stacking credit meters</span></a>
       <a href="#models" data-glean-id="score-models"><span class="n">02</span><span class="t">Model choice</span><span class="d">35+ models, auto-routed, instead of one vendor's roadmap</span></a>
