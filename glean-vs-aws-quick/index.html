@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+
+
+<title>Glean · Glean and AWS Quick, side by side</title>
+<style>
+:root{
+  --artifact-bg:#FBFAF7;
+  --artifact-surface:#FFFFFF;
+  --artifact-ink:#16161A;
+  --artifact-muted:#5B5B66;
+  --artifact-faint:#8A8A94;
+  --artifact-line:#E6E3DA;
+  --artifact-line-strong:#CFCABD;
+  --artifact-gold:#A97A06;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#FFF5DA;
+  --artifact-gold-ink:#5C4200;
+  --artifact-slate:#55657A;
+  --artifact-slate-soft:#EEF1F5;
+  --artifact-slate-ink:#2E3A4A;
+  --artifact-good:#2F7D4F;
+  --artifact-good-soft:#E7F4EC;
+  --artifact-warn:#9A5B00;
+  --artifact-warn-soft:#FDF0DC;
+  --artifact-shadow:0 1px 2px rgba(22,22,26,.04),0 8px 24px rgba(22,22,26,.05);
+  --artifact-hero-a:#FFF8E6;
+}
+html[data-theme='dark']{
+  --artifact-bg:#111114;
+  --artifact-surface:#18181C;
+  --artifact-ink:#F2F1EC;
+  --artifact-muted:#A9A9B3;
+  --artifact-faint:#7D7D88;
+  --artifact-line:#2C2C33;
+  --artifact-line-strong:#3D3D46;
+  --artifact-gold:#F0B73A;
+  --artifact-gold-mark:#F2AE00;
+  --artifact-gold-soft:#2A2312;
+  --artifact-gold-ink:#F6D58A;
+  --artifact-slate:#9DB0C6;
+  --artifact-slate-soft:#1E242C;
+  --artifact-slate-ink:#C9D6E4;
+  --artifact-good:#6CCB92;
+  --artifact-good-soft:#15261C;
+  --artifact-warn:#F0B56A;
+  --artifact-warn-soft:#2A2012;
+  --artifact-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --artifact-hero-a:#1D1A12;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--artifact-bg);color:var(--artifact-ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--artifact-gold)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+/* nav */
+.topnav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--artifact-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--artifact-line)}
+.topnav .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:14px;white-space:nowrap}
+.brand .x{color:var(--artifact-gold)}
+.navlinks{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.navlinks::-webkit-scrollbar{display:none}
+.navlinks a{font-size:13px;color:var(--artifact-muted);text-decoration:none;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.navlinks a:hover{color:var(--artifact-ink);background:var(--artifact-surface)}
+.navlinks a.active{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft)}
+/* hero */
+.hero{padding:76px 0 56px;background:radial-gradient(1200px 400px at 85% -10%,var(--artifact-hero-a),transparent 70%)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+h1{font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-.03em;margin:14px 0 18px;font-weight:750}
+h1 .soft{color:var(--artifact-faint)}
+.lede{font-size:20px;color:var(--artifact-muted);max-width:760px;margin:0}
+.lede strong{color:var(--artifact-ink)}
+.hero-split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+.hero-card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px;box-shadow:var(--artifact-shadow)}
+.hero-card .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+.tag.ms{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.tag.gl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.hero-card h3{font-size:22px;margin:14px 0 6px;letter-spacing:-.01em}
+.hero-card p{margin:0;color:var(--artifact-muted)}
+.hero-card.glean{border-color:color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line))}
+.verdict{margin-top:18px;display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--artifact-muted)}
+.verdict b{color:var(--artifact-ink)}
+/* sections */
+section{padding:64px 0;border-top:1px solid var(--artifact-line)}
+.sec-head{display:grid;grid-template-columns:200px 1fr;gap:28px;margin-bottom:32px}
+.sec-num{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold);padding-top:10px}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:720}
+.sec-head p{margin:0;color:var(--artifact-muted);font-size:17px;max-width:720px}
+/* overlap */
+.overlap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ov{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.ov .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.ov h4{margin:8px 0 6px;font-size:17px}
+.ov p{margin:0;font-size:14.5px;color:var(--artifact-muted)}
+.ov.diff{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.ov.diff .k,.ov.diff p{color:var(--artifact-gold-ink)}
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.stack{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:0}
+.stack h3{margin:0 0 4px;font-size:19px}
+.stack .sub{font-size:14px;color:var(--artifact-muted);margin:0 0 18px}
+.layer{border-radius:12px;padding:14px 16px;font-size:14.5px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink)}
+.layer b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--artifact-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;padding:4px 9px;border-radius:999px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.arrow{align-self:center;color:var(--artifact-faint);font-size:18px;line-height:1;padding:6px 0}
+.agents-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.agent-box{border:1px dashed var(--artifact-line-strong);border-radius:10px;padding:10px;font-size:13px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.agent-box .t{font-weight:650;font-size:13.5px}
+.agent-box .s{color:var(--artifact-muted);font-size:12px;margin-top:4px}
+.layer.index{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:color-mix(in srgb,var(--artifact-gold-mark) 40%,transparent)}
+.layer.index b{color:var(--artifact-gold-ink)}
+.layer.index .chip{background:var(--artifact-surface);color:var(--artifact-ink)}
+.stack-note{margin-top:16px;font-size:14px;color:var(--artifact-muted);border-top:1px solid var(--artifact-line);padding-top:14px}
+.stack-note b{color:var(--artifact-ink)}
+/* compare table */
+.tablewrap{overflow-x:auto;border:1px solid var(--artifact-line);border-radius:16px;background:var(--artifact-surface)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;vertical-align:top;padding:16px 18px;border-bottom:1px solid var(--artifact-line);font-size:14.5px;color:var(--artifact-ink)}
+thead th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);background:var(--artifact-surface);position:sticky;top:0}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+tbody th{font-weight:650;width:19%;color:var(--artifact-ink)}
+td.ms{color:var(--artifact-muted);width:40%}
+td.gl{width:41%}
+td.gl strong{color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);padding:0 4px;border-radius:4px}
+.colhead{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.ms{background:var(--artifact-slate)}
+.dot.gl{background:var(--artifact-gold-mark)}
+/* connector matrix */
+.conn-legend{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px;font-size:13px;color:var(--artifact-muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.native{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.pill.setup{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.pill.partner{background:var(--artifact-warn-soft);color:var(--artifact-warn)}
+.pill.custom{background:var(--artifact-bg);color:var(--artifact-muted);border:1px solid var(--artifact-line-strong)}
+.conn{display:grid;grid-template-columns:200px 1fr 1fr;border:1px solid var(--artifact-line);border-radius:16px;overflow:hidden;background:var(--artifact-surface)}
+.conn > div{padding:14px 18px;border-bottom:1px solid var(--artifact-line);font-size:14px;color:var(--artifact-ink)}
+.conn .h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-muted);font-weight:700;background:var(--artifact-surface)}
+.conn .sys{font-weight:650}
+.conn .sys small{display:block;font-weight:400;color:var(--artifact-faint);font-size:12.5px;margin-top:2px}
+.conn .cell p{margin:6px 0 0;color:var(--artifact-muted);font-size:13.5px}
+.conn .last{border-bottom:none}
+.conn-take{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.take{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.take b{display:block;font-size:15px;margin-bottom:4px}
+.take span{font-size:14px;color:var(--artifact-muted)}
+/* tokenomics */
+.tok-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+.panel{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:24px}
+.panel h3{margin:0 0 4px;font-size:19px}
+.panel .sub{margin:0 0 18px;font-size:14px;color:var(--artifact-muted)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets button{font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--artifact-line-strong);background:var(--artifact-surface);color:var(--artifact-ink);cursor:pointer}
+.presets button:hover{border-color:var(--artifact-gold)}
+.presets button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.meters{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.meter{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;font-size:14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.meter input[type=checkbox],.meter input[type=radio]{accent-color:var(--artifact-gold-mark);width:16px;height:16px}
+.meter{cursor:pointer}
+.meter .rate{font-variant-numeric:tabular-nums;color:var(--artifact-muted);font-size:13px;white-space:nowrap}
+.meter.off{opacity:.55}
+.slider-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--artifact-line);border-radius:10px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px}
+.slider-row input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--artifact-gold-mark)}
+.slider-row .val{font-variant-numeric:tabular-nums;font-weight:650}
+.slider-row small{grid-column:1 / -1;color:var(--artifact-faint);font-size:12.5px;margin-top:-2px}
+.stackbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--artifact-line);margin:18px 0 8px}
+.stackbar span{display:block;height:100%;transition:width .35s ease}
+.seg1{background:var(--artifact-slate)}
+.seg2{background:color-mix(in srgb,var(--artifact-slate) 60%,var(--artifact-surface))}
+.seg3{background:var(--artifact-gold-mark)}
+.seg4{background:var(--artifact-warn)}
+.seg-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--artifact-muted)}
+.seg-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.res{border:1px solid var(--artifact-line);border-radius:12px;padding:14px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.res .l{font-size:12px;color:var(--artifact-muted);letter-spacing:.04em}
+.res .v{font-size:26px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.res .n{font-size:12.5px;color:var(--artifact-faint);margin-top:2px}
+.res.hl{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.res.hl .l,.res.hl .n{color:var(--artifact-gold-ink)}
+.callout{margin-top:14px;font-size:13.5px;color:var(--artifact-muted);padding:12px 14px;border-radius:10px;background:var(--artifact-bg);border:1px solid var(--artifact-line)}
+.callout b{color:var(--artifact-ink)}
+.bigstat{display:flex;align-items:baseline;gap:12px;margin:6px 0 2px}
+.bigstat .num{font-size:56px;font-weight:760;letter-spacing:-.04em;line-height:1;color:var(--artifact-gold)}
+.bigstat .lab{font-size:15px;color:var(--artifact-muted)}
+.bars{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+.bar-row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;font-size:13.5px}
+.bar-track{height:30px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden;position:relative}
+.bar-fill{height:100%;display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;width:0;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar-fill.g{background:var(--artifact-gold-mark);color:#1A1300}
+.bar-fill.c{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mini{border:1px solid var(--artifact-line);border-radius:12px;padding:12px 14px;background:var(--artifact-bg);color:var(--artifact-ink)}
+.mini .v{font-size:22px;font-weight:720;letter-spacing:-.02em}
+.mini .l{font-size:12.5px;color:var(--artifact-muted)}
+.why{margin-top:22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.why div{border-top:1px solid var(--artifact-line-strong);padding-top:12px}
+.why b{display:block;font-size:15px;margin-bottom:4px}
+.why span{font-size:13.5px;color:var(--artifact-muted)}
+/* together */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:6px}
+.step{position:relative;padding:18px 18px 18px 0}
+.step .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--artifact-ink);color:var(--artifact-bg)}
+.step .line{position:absolute;top:33px;left:38px;right:8px;height:1px;background:var(--artifact-line-strong)}
+.step:last-child .line{display:none}
+.step h4{margin:14px 0 4px;font-size:16px}
+.step p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.together-note{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* questions */
+.qs{counter-reset:q;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.q{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px 18px 18px 58px;position:relative}
+.q::before{counter-increment:q;content:counter(q,decimal-leading-zero);position:absolute;left:18px;top:18px;font-weight:750;color:var(--artifact-gold);font-size:15px}
+.q b{display:block;font-size:15.5px;margin-bottom:4px}
+.q span{font-size:14px;color:var(--artifact-muted)}
+/* cta */
+.cta{background:var(--artifact-ink);color:var(--artifact-bg);border-radius:20px;padding:40px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:center}
+.cta h2{color:var(--artifact-bg)}
+.cta p{color:color-mix(in srgb,var(--artifact-bg) 72%,var(--artifact-ink));margin:0 0 8px}
+.cta ul{margin:12px 0 0;padding-left:18px;color:color-mix(in srgb,var(--artifact-bg) 80%,var(--artifact-ink));font-size:15px}
+.contact{background:color-mix(in srgb,var(--artifact-bg) 8%,var(--artifact-ink));color:var(--artifact-bg);border:1px solid color-mix(in srgb,var(--artifact-bg) 18%,var(--artifact-ink));border-radius:14px;padding:22px}
+.contact .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--artifact-gold-mark);font-weight:700}
+.contact .nm{font-size:22px;font-weight:700;margin:6px 0 2px}
+.contact a{color:var(--artifact-bg)}
+footer{padding:40px 0 70px;font-size:12.5px;color:var(--artifact-faint);border-top:1px solid var(--artifact-line)}
+footer p{margin:0 0 10px;max-width:900px}
+footer a{color:var(--artifact-muted)}
+/* motion */
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.bar-fill,.stackbar span{transition:none}html{scroll-behavior:auto}}
+@media screen and (max-width:900px){
+  .hero-split,.arch,.tok-grid,.cta,.together-note,.qs{grid-template-columns:1fr}
+  .overlap,.conn-take{grid-template-columns:1fr}
+  .sec-head{grid-template-columns:1fr;gap:6px}
+  .why{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .step .line{display:none}
+  .conn{grid-template-columns:1fr}
+  .conn .h.hide-sm{display:none}
+  .results{grid-template-columns:1fr 1fr}
+}
+@media print{
+  @page{size:auto !important}
+  body{margin:0;padding:.4in .6in;background:#fff;color:#16161A;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wrap{max-width:100% !important;width:100% !important;padding:0}
+  .topnav{display:none !important}
+  section,.header{break-inside:avoid;margin-bottom:20px !important;padding:28px 0}
+  [class*="card"],.panel,.stack,.q,.ov{break-inside:avoid;box-shadow:none !important;border:1px solid rgba(0,0,0,.1)}
+  .tablewrap{overflow:visible !important}
+  table{min-width:0}
+  .reveal{opacity:1 !important;transform:none !important}
+  *,*::before,*::after{animation:none !important;transition:none !important}
+  .presets,button,[role="button"],.interactive-only{display:none !important}
+  .cta{background:#16161A !important;color:#fff !important}
+}
+
+/* v2 additions */
+.score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:40px}
+.score a{display:flex;flex-direction:column;gap:8px;text-decoration:none;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:18px;box-shadow:var(--artifact-shadow);transition:border-color .2s ease,transform .2s ease}
+.score a:hover{border-color:var(--artifact-gold);transform:translateY(-2px)}
+.score .n{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--artifact-gold)}
+.score .t{font-size:16.5px;font-weight:700;line-height:1.25}
+.score .d{font-size:13.5px;color:var(--artifact-muted)}
+.diffs{display:flex;flex-direction:column;gap:12px}
+.diff-row{display:grid;grid-template-columns:220px 1fr 1fr;gap:0;border:1px solid var(--artifact-line);border-radius:14px;overflow:hidden;background:var(--artifact-surface)}
+.diff-row > div{padding:18px 20px;color:var(--artifact-ink)}
+.diff-row .lbl{font-weight:700;font-size:16px;border-right:1px solid var(--artifact-line)}
+.diff-row .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);margin-bottom:4px}
+.diff-row .ms{color:var(--artifact-muted);font-size:14.5px;border-right:1px solid var(--artifact-line)}
+.diff-row .gl{font-size:14.5px;background:color-mix(in srgb,var(--artifact-gold-mark) 7%,var(--artifact-surface))}
+.diff-row .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.diff-row .ms .who{color:var(--artifact-slate)}
+.diff-row .gl .who{color:var(--artifact-gold)}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.model-cloud{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.model-cloud .chip{font-size:13px;padding:6px 11px}
+.model-cloud.ms .chip{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink);border-color:transparent}
+.model-cloud.gl .chip{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.model-cloud .chip.more{background:var(--artifact-bg);color:var(--artifact-muted);border:1px dashed var(--artifact-line-strong)}
+.ctrl-list{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.ctrl-list li{display:grid;grid-template-columns:20px 1fr;gap:10px;font-size:14.5px;color:var(--artifact-ink)}
+.ctrl-list li::before{content:"✓";color:var(--artifact-gold);font-weight:700}
+.ctrl-list.ms li::before{content:"–";color:var(--artifact-slate)}
+.ctrl-list li span{color:var(--artifact-muted)}
+.gov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.gov .card{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.gov .card .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold)}
+.gov .card h4{margin:8px 0 8px;font-size:17px}
+.gov .card p{margin:0;font-size:14px;color:var(--artifact-muted)}
+.gov .card .vs{margin-top:12px;padding-top:10px;border-top:1px dashed var(--artifact-line-strong);font-size:13px;color:var(--artifact-muted)}
+.gov .card .vs b{color:var(--artifact-slate-ink)}
+.lanes{display:flex;flex-direction:column;gap:18px}
+.lane{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:20px 22px}
+.lane-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lane-head h3{margin:0;font-size:18px}
+.lane-head span{font-size:13.5px;color:var(--artifact-muted)}
+.steps{display:grid;gap:8px}
+.steps.s6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.steps.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{border-radius:10px;padding:12px;font-size:13.5px;line-height:1.35;position:relative}
+.lane.ms .st{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.lane.gl .st{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink)}
+.st b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+.lane .loop{margin-top:10px;font-size:13px;color:var(--artifact-muted)}
+.proof{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.proof .p{border-top:2px solid var(--artifact-gold-mark);padding-top:12px}
+.proof .v{font-size:34px;font-weight:760;letter-spacing:-.03em;line-height:1}
+.proof .l{font-size:13.5px;color:var(--artifact-muted);margin-top:6px}
+@media screen and (max-width:900px){
+  .score{grid-template-columns:1fr 1fr}
+  .diff-row{grid-template-columns:1fr}
+  .diff-row .lbl,.diff-row .ms{border-right:none;border-bottom:1px solid var(--artifact-line)}
+  .models,.gov{grid-template-columns:1fr}
+  .steps.s6,.steps.s3{grid-template-columns:1fr 1fr}
+  .proof{grid-template-columns:1fr 1fr}
+}
+/* v3 build-it-yourself */
+.score{grid-template-columns:repeat(3,minmax(0,1fr))}
+.diy{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+.builder{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.builder-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.builder-top h3{margin:0;font-size:18px}
+.btn{font:inherit;font-size:13.5px;font-weight:650;padding:8px 14px;border-radius:999px;border:1px solid var(--artifact-ink);background:var(--artifact-ink);color:var(--artifact-bg);cursor:pointer}
+.btn:hover{opacity:.9}
+.prompt{border:1px solid var(--artifact-line-strong);border-radius:12px;padding:14px 16px;background:var(--artifact-bg);color:var(--artifact-ink);font-size:15px;min-height:96px;line-height:1.5}
+.prompt .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint);margin-bottom:6px}
+.caret{display:inline-block;width:2px;height:1em;background:var(--artifact-gold-mark);vertical-align:-2px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bsteps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bsteps li{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:start;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-surface);color:var(--artifact-ink);font-size:14px;opacity:0;transform:translateY(6px);transition:opacity .3s ease,transform .3s ease}
+.bsteps li.on{opacity:1;transform:none}
+.bsteps .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-gold);padding-top:2px}
+.bsteps .d span{display:block;font-size:12.5px;color:var(--artifact-muted);margin-top:2px}
+.bstatus{margin-top:12px;font-size:13px;color:var(--artifact-muted);min-height:20px}
+.bstatus b{color:var(--artifact-good)}
+.runas{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:16px;padding:22px}
+.runas h3{margin:0 0 4px;font-size:18px}
+.runas .sub{margin:0 0 14px;font-size:14px;color:var(--artifact-muted)}
+.seg{display:inline-flex;border:1px solid var(--artifact-line-strong);border-radius:999px;padding:3px;gap:3px;margin-bottom:14px;background:var(--artifact-bg)}
+.seg button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:none;background:transparent;color:var(--artifact-muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg)}
+.srcs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.srcs li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--artifact-line);background:var(--artifact-bg);color:var(--artifact-ink);font-size:14px;transition:opacity .3s ease}
+.srcs li small{display:block;color:var(--artifact-faint);font-size:12px}
+.srcs .ok{font-size:12px;font-weight:650;color:var(--artifact-good);background:var(--artifact-good-soft);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs .no{font-size:12px;font-weight:650;color:var(--artifact-muted);background:var(--artifact-surface);border:1px solid var(--artifact-line-strong);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.srcs li.locked{opacity:.55}
+.runas .note{margin-top:12px;font-size:13px;color:var(--artifact-muted)}
+.runas .note b{color:var(--artifact-ink)}
+.triad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.triad .col{background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:14px;padding:20px}
+.triad .col.mid{background:var(--artifact-gold-soft);color:var(--artifact-gold-ink);border-color:transparent}
+.triad .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-faint)}
+.triad .col.mid .k{color:var(--artifact-gold-ink)}
+.triad h4{margin:6px 0 10px;font-size:17px}
+.triad ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:flex;flex-direction:column;gap:6px}
+.triad .col.mid ul{color:var(--artifact-gold-ink)}
+.maker{margin-top:16px;border:1px dashed var(--artifact-line-strong);border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:200px 1fr;gap:16px;background:var(--artifact-surface);color:var(--artifact-ink)}
+.maker .lbl{font-weight:700;font-size:15px}
+.maker .lbl small{display:block;font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--artifact-slate);margin-bottom:4px}
+.maker ul{margin:0;padding-left:18px;font-size:14px;color:var(--artifact-muted);display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+@media (prefers-reduced-motion:reduce){.bsteps li{opacity:1;transform:none;transition:none}.caret{animation:none}}
+@media screen and (max-width:900px){.score{grid-template-columns:1fr 1fr}.diy,.triad{grid-template-columns:1fr}.maker{grid-template-columns:1fr}.maker ul{grid-template-columns:1fr}}
+@media print{.bsteps li{opacity:1 !important;transform:none !important}.caret{display:none}}
+
+/* v4 interactive + full-width title */
+.topnav .progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--artifact-gold-mark);transition:width .1s linear}
+.topnav{position:sticky}
+.hero{padding-top:56px}
+.hero-full{padding:0 28px;width:100%}
+h1.fit{white-space:nowrap;font-size:10vw;line-height:.92;letter-spacing:-.045em;margin:18px 0 0;display:block;width:max-content;max-width:100%;padding-right:.06em;overflow:visible}
+.title-rule{height:4px;margin:22px 0 34px;background:var(--artifact-line);border-radius:4px;overflow:hidden}
+.title-rule span{display:block;height:100%;width:100%;background:var(--artifact-gold-mark);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.title-rule.in span{transform:scaleX(1)}
+.k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--artifact-gold)}
+/* picker */
+.picker{margin-top:28px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.picker h3,.router h3,.fresh h3{margin:4px 0 4px;font-size:21px;letter-spacing:-.01em}
+.picker p,.router-head p,.fresh .router-head p{margin:0;color:var(--artifact-muted);font-size:14.5px}
+.jobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.jobs button{font:inherit;font-size:14px;line-height:1.35;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--artifact-line-strong);background:var(--artifact-bg);color:var(--artifact-ink);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.jobs button:hover{border-color:var(--artifact-gold)}
+.jobs button[aria-pressed="true"]{background:var(--artifact-ink);color:var(--artifact-bg);border-color:var(--artifact-ink)}
+.verdict-panel{border-radius:14px;border:1px solid var(--artifact-line);padding:18px 20px;background:var(--artifact-bg);color:var(--artifact-ink);transition:opacity .25s ease}
+.verdict-panel.swap{opacity:.2}
+.vp-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.vp-badge{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+.vp-badge.gl{background:var(--artifact-gold-mark);color:#1A1300}
+.vp-badge.ms{background:var(--artifact-slate);color:#fff}
+.vp-badge.both{background:var(--artifact-ink);color:var(--artifact-bg)}
+.vp-title{font-weight:700;font-size:17px}
+.vp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vp-col{border-radius:10px;padding:12px 14px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line)}
+.vp-col .who{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.vp-col.gl .who{color:var(--artifact-gold)}
+.vp-col.ms .who{color:var(--artifact-slate)}
+.vp-col p{margin:0;font-size:14px;color:var(--artifact-muted)}
+/* router */
+.router,.fresh{margin-top:20px;background:var(--artifact-surface);color:var(--artifact-ink);border:1px solid var(--artifact-line);border-radius:18px;padding:24px}
+.router-head{margin-bottom:16px}
+.router-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}
+.router-ctrl{display:flex;flex-direction:column;gap:8px}
+.models-ref{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.mr{display:grid;grid-template-columns:120px 1fr 52px 72px;gap:10px;align-items:center;font-size:13px;color:var(--artifact-ink)}
+.mr-track{height:8px;border-radius:999px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.mr-track i{display:block;height:100%;background:var(--artifact-slate)}
+.mr b{font-variant-numeric:tabular-nums;text-align:right}
+.mr em{font-style:normal;color:var(--artifact-faint);font-size:12px}
+.router-out{border-radius:14px;background:var(--artifact-bg);border:1px solid var(--artifact-line);padding:20px;color:var(--artifact-ink)}
+.ro-row{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:14px;font-size:13.5px}
+.ro-row b{font-size:20px;font-variant-numeric:tabular-nums}
+.ro-track{height:26px;border-radius:8px;background:var(--artifact-surface);border:1px solid var(--artifact-line);overflow:hidden}
+.ro-fill{height:100%;transition:width .35s ease}
+.ro-fill.c{background:var(--artifact-slate-soft)}
+.ro-fill.g{background:var(--artifact-gold-mark)}
+.ro-save{display:flex;align-items:baseline;gap:10px;margin-top:6px;color:var(--artifact-muted);font-size:14px}
+.ro-save .num{font-size:48px;font-weight:760;letter-spacing:-.04em;color:var(--artifact-gold);line-height:1}
+.ro-month{margin-top:10px;font-size:14px;color:var(--artifact-muted)}
+.ro-month b{color:var(--artifact-ink)}
+.fine{margin:14px 0 0;font-size:12.5px;color:var(--artifact-faint)}
+/* freshness */
+.clock-row{display:grid;grid-template-columns:130px 1fr;gap:16px;align-items:center;margin-bottom:16px}
+.clock{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock-row input{width:100%;accent-color:var(--artifact-gold-mark)}
+.fr-lane{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;align-items:center;margin-bottom:10px;font-size:14px}
+.fr-name{font-weight:650;display:flex;align-items:center;gap:8px}
+.fr-track{position:relative;height:22px;border-radius:8px;background:var(--artifact-bg);border:1px solid var(--artifact-line);overflow:hidden}
+.fr-window{position:absolute;top:0;bottom:0;left:57.14%;width:28.57%;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--artifact-warn) 18%,transparent) 0 6px,transparent 6px 12px)}
+.fr-fill{position:absolute;top:0;bottom:0;left:0;transition:width .25s ease}
+.fr-fill.g{background:var(--artifact-gold-mark)}
+.fr-fill.c{background:color-mix(in srgb,var(--artifact-slate) 45%,transparent)}
+.fr-state{font-size:13px;font-weight:650;padding:4px 10px;border-radius:999px;background:var(--artifact-warn-soft);color:var(--artifact-warn);justify-self:start}
+.fr-state.ok{background:var(--artifact-good-soft);color:var(--artifact-good)}
+.fr-state.maybe{background:var(--artifact-slate-soft);color:var(--artifact-slate-ink)}
+.fr-axis{display:grid;grid-template-columns:200px 1fr 220px;gap:14px;font-size:12px;color:var(--artifact-faint)}
+.fr-axis{display:flex;justify-content:space-between;margin-left:214px;margin-right:234px}
+/* questions */
+.qs-bar{display:flex;justify-content:flex-end;margin:-10px 0 12px}
+.btn.ghost{background:transparent;color:var(--artifact-ink);border-color:var(--artifact-line-strong)}
+button.q{font:inherit;text-align:left;cursor:pointer;display:block;width:100%;transition:border-color .2s ease}
+button.q:hover{border-color:var(--artifact-gold)}
+button.q b,button.q span{display:block}
+button.q .ans{display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .4s ease,opacity .3s ease,margin .3s ease;margin-top:0;font-size:14px;color:var(--artifact-gold-ink);background:var(--artifact-gold-soft);border-radius:10px;padding:0 12px}
+button.q .ans em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+button.q[aria-expanded="true"] .ans{max-height:240px;opacity:1;margin-top:12px;padding:10px 12px}
+button.q .hint{margin-top:10px;font-size:12px;font-weight:650;color:var(--artifact-gold)}
+button.q[aria-expanded="true"] .hint{display:none}
+@media (prefers-reduced-motion:reduce){.title-rule span{transition:none}.ro-fill,.fr-fill,button.q .ans,.verdict-panel{transition:none}}
+@media screen and (max-width:900px){.jobs{grid-template-columns:1fr}.vp-cols,.router-grid{grid-template-columns:1fr}.fr-lane{grid-template-columns:1fr}.fr-axis{margin:0}.clock-row{grid-template-columns:1fr}.mr{grid-template-columns:100px 1fr 46px}.mr em{display:none}}
+@media print{.title-rule span{transform:none}button.q .ans{max-height:none;opacity:1;margin-top:12px;padding:10px 12px}button.q .hint{display:none}.qs-bar{display:none}button.q{display:block !important}}
+</style>
+<style>
+:root{--glean-blue:#343CED;--glean-blue-on-ink:#8C94F7}
+html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
+.glean-word{color:var(--glean-blue) !important;font-weight:inherit}
+.cta .glean-word,.contact .glean-word{color:var(--glean-blue-on-ink) !important}
+.vp-badge.gl .glean-word{color:#343CED !important}
+#tokbars .bar-fill.g{white-space:nowrap;overflow:visible;gap:5px;flex-wrap:nowrap}
+#tokbars .bar-fill.g,#tokbars .bar-fill.g .glean-word{color:var(--glean-blue) !important}
+#tokbars .bar-fill.g{position:relative}
+.tok-bridge{margin:16px 0 4px;padding:12px 14px;border-left:3px solid var(--artifact-gold-mark);background:color-mix(in srgb, var(--artifact-gold-mark) 10%, var(--artifact-surface));color:var(--artifact-ink);font-size:14px;line-height:1.5;border-radius:0 8px 8px 0}
+.tok-bridge b{font-weight:650}
+
+#tokbars .bar-out{position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;color:var(--glean-blue) !important}
+@media print{.glean-word{color:#343CED !important}}
+.conn .cell p b{color:var(--artifact-ink);font-weight:650}
+</style>
+<style>@page { size: auto !important; }</style>
+<style>
+.native-head{display:block;margin-top:36px;padding:22px 24px;border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 45%,var(--artifact-line));border-left:4px solid var(--artifact-gold-mark);border-radius:14px;background:var(--artifact-surface);color:var(--artifact-ink);text-decoration:none;box-shadow:var(--artifact-shadow);transition:transform .2s ease}
+.native-head:hover{transform:translateY(-2px)}
+.native-head .nh-kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--artifact-gold)}
+.native-head .nh-title{display:block;margin-top:8px;font-size:clamp(22px,2.6vw,30px);font-weight:750;line-height:1.2;letter-spacing:-.015em;color:var(--artifact-ink)}
+.native-head .nh-sub{display:block;margin-top:8px;font-size:16px;color:var(--artifact-muted)}
+.native-head .nh-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.native-head .nh-chips span{font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--artifact-gold-mark) 14%,var(--artifact-surface));color:var(--artifact-ink);border:1px solid color-mix(in srgb,var(--artifact-gold-mark) 35%,var(--artifact-line))}
+.native-head + .score{margin-top:20px}
+@media (prefers-reduced-motion: reduce){.native-head{transition:none}.native-head:hover{transform:none}}
+</style>
+</head>
+<body>
+<nav class="topnav" data-glean-id="topnav" aria-label="Page sections">
+  <div class="wrap">
+    <div class="brand"><span class="glean-word">Glean</span> <span class="x">·</span> AWS Quick</div>
+    <div class="navlinks" id="navlinks">
+      <a href="#differences">Six differences</a>
+      <a href="#tokenomics">Tokenomics</a>
+      <a href="#models">Models</a>
+      <a href="#connectors">Connectors</a>
+      <a href="#governance">Governance</a>
+      <a href="#build">Build it yourself</a>
+      <a href="#adoption">Adoption</a>
+      <a href="#together">Better together</a>
+      <a href="#next">Next step</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" data-glean-id="hero">
+  <div class="hero-full">
+    <div class="eyebrow" data-glean-id="hero-eyebrow">For enterprise IT · <span class="glean-word">Glean</span> and AWS Quick</div>
+    <h1 class="fit" id="fit-title" data-glean-id="hero-title">Not the same <span class="soft">AI</span></h1>
+    <div class="title-rule" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="wrap">
+    <p class="lede" data-glean-id="hero-lede">AWS Quick is a <strong>bundled workspace</strong> built around Quick Sight BI and AWS data, with AI work metered by the agent hour. <span class="glean-word">Glean</span> is a <strong>finished AI platform</strong> every employee can use on day one. It comes with the cost, model and security controls IT needs to scale it, and any employee can build their own agents and workflows on it, within their own permissions and without filing an IT ticket.</p>
+    <a class="native-head" href="#connectors" data-glean-id="hero-native-connectors">
+      <span class="nh-kicker">Native connectors</span>
+      <span class="nh-title">Native connectors to the systems your teams run on, with no custom builds to maintain</span>
+      <span class="nh-sub">275+ permission-aware connectors, including native Windchill, Jira, Confluence and Azure DevOps.</span>
+      <span class="nh-chips"><span>PTC Windchill</span><span>Jira</span><span>Confluence</span><span>Azure DevOps</span><span>SharePoint &amp; OneDrive</span><span>Teams &amp; Outlook</span></span>
+    </a>
+    <div class="score" data-glean-id="hero-scoreboard">
+      <a href="#tokenomics" data-glean-id="score-cost"><span class="n">01</span><span class="t">Cost you can cap</span><span class="d">Team, user and agent budgets, instead of per-second agent-hour meters</span></a>
+      <a href="#models" data-glean-id="score-models"><span class="n">02</span><span class="t">Model choice</span><span class="d">35+ models, auto-routed, instead of a three-mode dial</span></a>
+      <a href="#connectors" data-glean-id="score-connectors"><span class="n">03</span><span class="t">Windchill, natively</span><span class="d">A native index, instead of a custom MCP build</span></a>
+      <a href="#governance" data-glean-id="score-governance"><span class="n">04</span><span class="t">One set of guardrails</span><span class="d">Govern Copilot, Claude, Cursor and <span class="glean-word">Glean</span> from one place</span></a>
+      <a href="#adoption" data-glean-id="score-adoption"><span class="n">05</span><span class="t">Day-one adoption</span><span class="d">A product people use daily, not a backlog of builds</span></a>
+      <a href="#build" data-glean-id="score-build"><span class="n">06</span><span class="t">Build it yourself</span><span class="d">Employees build agents in plain English and stay within their own permissions</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 01 DIFFERENCES -->
+<section id="differences" data-glean-id="section-differences">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 · At a glance</div>
+      <div>
+        <h2 data-glean-id="differences-title">Six differences that decide it</h2>
+        <p>Both build agents and both support MCP, so they can sound interchangeable. These six differences are what IT, Security, Finance and employees will actually feel.</p>
+      </div>
+    </div>
+    <div class="diffs reveal">
+      <div class="diff-row" data-glean-id="diff-cost"><div class="lbl"><small>Cost</small>How spend behaves</div><div class="ms"><span class="who">AWS Quick</span>Per-user plan plus a $250 monthly account fee. AI work is metered per second in agent hours, with overage at $3 an hour and index storage over the pooled allowance at $5 per GB.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Per-user platform plus model usage. Admins set monthly limits by organization, team, user and agent, and <span class="glean-word">Glean</span> routes each task to a cost-effective model.</div></div>
+      <div class="diff-row" data-glean-id="diff-models"><div class="lbl"><small>Models</small>Who picks the LLM</div><div class="ms"><span class="who">AWS Quick</span>Amazon-managed models. Users pick a Fast, Balanced or Smart mode, not a named model, and Smart burns agent hours fastest.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>35+ open and frontier models from multiple providers. <span class="glean-word">Glean</span> auto-routes by task, and admins decide which teams can use premium models.</div></div>
+      <div class="diff-row" data-glean-id="diff-connectors"><div class="lbl"><small>Connectors</small>Engineering systems</div><div class="ms"><span class="who">AWS Quick</span>Only six sources can be indexed as knowledge bases. Jira, Teams and Outlook are action-only. Windchill and Azure DevOps aren't listed.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>275+ connectors, including native Windchill, Jira and Confluence (Cloud and Data Center) and Azure DevOps, all permission-aware.</div></div>
+      <div class="diff-row" data-glean-id="diff-governance"><div class="lbl"><small>Governance</small>What it covers</div><div class="ms"><span class="who">AWS Quick</span>Enterprise Guardrails, custom permissions and limit profiles, covering activity inside Quick.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span><span class="glean-word">Glean</span> Protect covers oversharing and agent permissions. Protect+ adds prompt-injection guardrails. The MCP Gateway governs tool calls from Copilot, Claude, Cursor and more.</div></div>
+      <div class="diff-row" data-glean-id="diff-adoption"><div class="lbl"><small>Adoption</small>Who it's for on day one</div><div class="ms"><span class="who">AWS Quick</span>Quick Sight and AWS-centric teams. Cross-system answers wait on admins building knowledge bases one source at a time.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Every employee. Search and Assistant work as soon as sources connect, and teams build agents in plain language.</div></div>
+      <div class="diff-row" data-glean-id="diff-selfserve"><div class="lbl"><small>Self-service</small>Who can build an agent</div><div class="ms"><span class="who">AWS Quick</span>Admins must grant permission to create chat agents. Building Quick Automate workflows requires the $40-per-user Enterprise plan.</div><div class="gl"><span class="who"><span class="glean-word">Glean</span></span>Any employee IT allows, which is the default setting. Agents are built in plain English and run with the permissions of whoever runs them.</div></div>
+    </div>
+    <div class="picker reveal" data-glean-id="job-picker">
+      <div class="picker-head">
+        <div><div class="k">Try it</div><h3>Which tool fits this job?</h3><p>Pick a real job. Some belong to AWS Quick, and that's fine.</p></div>
+      </div>
+      <div class="jobs" role="group" aria-label="Example jobs" id="jobs">
+        <button type="button" data-job="gate" aria-pressed="true">Find what's blocking a gate review across Jira, Windchill and Confluence</button>
+        <button type="button" data-job="assistant" aria-pressed="false">Give every program manager an AI assistant next month</button>
+        <button type="button" data-job="shadow" aria-pressed="false">Replace personal ChatGPT and Cursor accounts with governed AI</button>
+        <button type="button" data-job="bi" aria-pressed="false">Build interactive dashboards on Redshift and S3 data</button>
+        <button type="button" data-job="automate" aria-pressed="false">Automate a multi-step back-office process across UIs and APIs</button>
+        <button type="button" data-job="both" aria-pressed="false">Give an existing AWS Quick agent Windchill and Jira answers</button>
+      </div>
+      <div class="verdict-panel" id="job-out" aria-live="polite">
+        <div class="vp-top"><span class="vp-badge" id="job-badge"><span class="glean-word">Glean</span></span><span class="vp-title" id="job-title"></span></div>
+        <div class="vp-cols">
+          <div class="vp-col gl"><span class="who"><span class="glean-word">Glean</span></span><p id="job-gl"></p></div>
+          <div class="vp-col ms"><span class="who">AWS Quick</span><p id="job-ms"></p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 TOKENOMICS -->
+<section id="tokenomics" data-glean-id="section-tokenomics">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 · Cost you can cap</div>
+      <div>
+        <h2 data-glean-id="tokenomics-title">Two very different meters</h2>
+        <p>AWS Quick charges per user, per account and per second of AI work, plus storage for what it indexes. <span class="glean-word">Glean</span>'s cost depends on how few tokens it needs, which model it routes to and the limits you set. Build a scenario below to see how agent hours add up.</p>
+      </div>
+    </div>
+    <div class="tok-grid reveal">
+      <div class="panel" data-glean-id="quick-calculator">
+        <h3><span class="dot ms"></span> AWS Quick agent-hour calculator</h3>
+        <p class="sub">Uses AWS's published plan prices, allowances and overage rates. Choose a scenario, then adjust.</p>
+        <div class="presets" role="group" aria-label="Scenario presets">
+          <button type="button" data-preset="light" aria-pressed="false">Light chat</button>
+          <button type="button" data-preset="everyday" aria-pressed="false">Everyday assistant</button>
+          <button type="button" data-preset="pmo" aria-pressed="true">PMO status agent</button>
+          <button type="button" data-preset="auto" aria-pressed="false">Automation-heavy</button>
+        </div>
+        <div class="meters">
+          <label class="meter" id="m-ess"><input type="radio" name="qplan" id="p-ess"><span>Essentials <span style="color:var(--artifact-faint)">· 1 agent hour, 1 GB per user</span></span><span class="rate">$3 / user</span></label>
+          <label class="meter" id="m-pro"><input type="radio" name="qplan" id="p-pro"><span>Professional <span style="color:var(--artifact-faint)">· 8 agent hours, 25 GB per user</span></span><span class="rate">$20 / user</span></label>
+          <label class="meter" id="m-ent"><input type="radio" name="qplan" id="p-ent"><span>Enterprise <span style="color:var(--artifact-faint)">· 18 agent hours, 50 GB per user</span></span><span class="rate">$40 / user</span></label>
+          <div class="slider-row"><span>Agent hours used per user per month <span style="color:var(--artifact-faint)">($3 per hour over the allowance)</span></span><span class="val" id="v-hours">14</span><input type="range" id="r-hours" min="0" max="40" step="1" value="14" aria-label="Agent hours per user per month"><small>Chat, Research, Flows, Automate and scheduled agents all count. Smart mode and time spent waiting on tools burn hours faster.</small></div>
+          <div class="slider-row"><span>Indexed source content <span style="color:var(--artifact-faint)">(TB, $5 per GB over the pooled allowance)</span></span><span class="val" id="v-storage">30 TB</span><input type="range" id="r-storage" min="0" max="100" step="1" value="30" aria-label="Indexed source content in terabytes"><small>Measured as the raw size of source files, pooled across the organization</small></div>
+          <div class="slider-row"><span>Users</span><span class="val" id="v-users">1,000</span><input type="range" id="r-users" min="100" max="20000" step="100" value="1000" aria-label="Users"></div>
+        </div>
+        <div class="stackbar" aria-hidden="true"><span class="seg1" id="s1"></span><span class="seg2" id="s2"></span><span class="seg3" id="s3"></span><span class="seg4" id="s4"></span></div>
+        <div class="seg-legend"><span><i class="seg1"></i>Seats</span><span><i class="seg2"></i>Account fee</span><span><i class="seg3"></i>Agent-hour overage</span><span><i class="seg4"></i>Storage overage</span></div>
+        <div class="results" data-skip-annotation>
+          <div class="res"><div class="l">Cost per user per month</div><div class="v" id="o-peruser">$63.25</div><div class="n" id="o-list">vs. $20 list price</div></div>
+          <div class="res"><div class="l">Agent-hour overage</div><div class="v" id="o-over">$18,000</div><div class="n" id="o-overhrs">6,000 hours over the allowance</div></div>
+          <div class="res hl"><div class="l">Monthly cost</div><div class="v" id="o-total">$63,250</div><div class="n" id="o-annual">$759,000 a year</div></div>
+        </div>
+        <div class="callout"><b>Three details matter for any 2027 plan.</b> Essentials includes 3 agent hours per user until January 31, 2027, then drops to 1. Agent hours are metered per second, and scheduled runs draw them down every time they run. Limit profiles can cap each user, but a group's limit applies to each member separately, not as a pooled team budget.</div>
+      </div>
+
+      <div class="panel" data-glean-id="glean-token-efficiency">
+        <h3><span class="dot gl"></span> Token efficiency: why it matters for AWS Quick</h3>
+        <p class="sub">Benchmark over 180+ enterprise tasks: <span class="glean-word">Glean</span> Assistant with auto-routing vs. Claude Cowork on Claude Sonnet 5</p>
+        <div class="bigstat"><span class="num">−81%</span><span class="lab">token cost per task</span></div>
+        <div class="bars" id="tokbars">
+          <div class="bar-row"><span>Tokens per task</span><div class="bar-track"><div class="bar-fill g" data-w="29.5"><span class="glean-word">Glean</span><span class="bar-out">1.3M</span></div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Claude Cowork · 4.4M</div></div></div>
+          <div class="bar-row"><span>Cost per task</span><div class="bar-track"><div class="bar-fill g" data-w="19.5"><span class="glean-word">Glean</span> · $0.58</div></div></div>
+          <div class="bar-row"><span></span><div class="bar-track"><div class="bar-fill c" data-w="100">Claude Cowork · $2.98</div></div></div>
+        </div>
+        <div class="tok-bridge"><b>Why it applies to AWS Quick.</b> This benchmark measured an agent that searches each system live through MCP every time it answers. In Quick, Jira, Teams, Outlook and any MCP source are reached the same way, through live action calls. Quick meters the time its AI spends working, per second, and time spent waiting on an external tool usually counts, so a token-heavy, call-heavy agent shows up directly as agent hours.</div>
+        <div class="minis">
+          <div class="mini"><div class="v">78%</div><div class="l">of graded tasks where <span class="glean-word">Glean</span>'s answer was preferred</div></div>
+          <div class="mini"><div class="v">70%</div><div class="l">fewer tokens used per task</div></div>
+          <div class="mini"><div class="v">Pooled</div><div class="l">team budgets, alongside per-user limits</div></div>
+          <div class="mini"><div class="v">CSV</div><div class="l">usage export by department, user, model and agent for chargeback</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="why reveal" data-glean-id="token-why">
+      <div><b>Limits that hold</b><span>Monthly limits by organization, team, user or agent can alert or block, so spend has a clear ceiling.</span></div>
+      <div><b>Auto-routing</b><span>Simple tasks go to efficient models, and only hard tasks go to frontier models.</span></div>
+      <div><b>An Economy policy</b><span>Admins can prioritize token-efficient models for chosen groups.</span></div>
+      <div><b>Visibility by team</b><span>See which departments, models and agents drive spend before the invoice arrives.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 MODELS -->
+<section id="models" data-glean-id="section-models">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 · Model choice</div>
+      <div>
+        <h2 data-glean-id="models-title">Who chooses the model, and who pays for it?</h2>
+        <p>The best model for a task changes every quarter. <span class="glean-word">Glean</span>'s own testing found that the most expensive model on its cost-quality curve cost 36 times more than the cheapest for a 22% gain in quality. Being able to choose a model per task is a cost lever, not a preference.</p>
+      </div>
+    </div>
+    <div class="models reveal">
+      <div class="panel" data-glean-id="models-ms">
+        <h3><span class="dot ms"></span> AWS Quick</h3>
+        <p class="sub">Model access runs through AWS</p>
+        <div class="model-cloud ms"><span class="chip">Amazon-managed models</span><span class="chip">Fast · Balanced · Smart modes</span></div>
+        <ul class="ctrl-list ms">
+          <li><div>Users pick a mode and a thinking effort, <span>not a named model.</span></div></li>
+          <li><div>Smart mode consumes agent hours at the fastest rate, <span>so deeper reasoning shows up as more metered time.</span></div></li>
+          <li><div>Model options follow AWS's catalog <span>and roadmap.</span></div></li>
+        </ul>
+      </div>
+      <div class="panel" data-glean-id="models-glean">
+        <h3><span class="dot gl"></span> <span class="glean-word">Glean</span></h3>
+        <p class="sub">Model-agnostic by design, with 35+ open and frontier models</p>
+        <div class="model-cloud gl"><span class="chip">OpenAI</span><span class="chip">Anthropic</span><span class="chip">Google Gemini</span><span class="chip">Amazon Bedrock</span><span class="chip">Open models</span><span class="chip more">+ new releases as they ship</span></div>
+        <ul class="ctrl-list">
+          <li><div>Auto-routing matches each task to a model and reasoning level, <span>so users don't need to be model experts.</span></div></li>
+          <li><div>Admins can hide premium models from pickers <span>while still letting Auto use them when a task needs it.</span></div></li>
+          <li><div>Different teams can get different model access, <span>based on their work and budget.</span></div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="router reveal" data-glean-id="routing-explorer">
+      <div class="router-head"><div class="k">Try it</div><h3>What auto-routing does to the bill</h3><p>Set your mix of tasks and compare sending everything to a frontier model with routing each task to the model it needs.</p></div>
+      <div class="router-grid">
+        <div class="router-ctrl">
+          <div class="slider-row"><span>Quick lookups <span style="color:var(--artifact-faint)">→ GPT-5.6 Luna</span></span><span class="val" id="rt-q-v">45%</span><input type="range" id="rt-q" min="0" max="100" step="5" value="45" aria-label="Share of quick lookups"></div>
+          <div class="slider-row"><span>Everyday drafting and analysis <span style="color:var(--artifact-faint)">→ Gemini 3.7 Flash</span></span><span class="val" id="rt-e-v">40%</span><input type="range" id="rt-e" min="0" max="100" step="5" value="40" aria-label="Share of everyday tasks"></div>
+          <div class="slider-row"><span>Hard reasoning <span style="color:var(--artifact-faint)">→ Claude Opus 5</span></span><span class="val" id="rt-h-v">15%</span><input type="range" id="rt-h" min="0" max="100" step="5" value="15" aria-label="Share of hard reasoning tasks"><small>The three shares always add up to 100%</small></div>
+          <div class="models-ref">
+            <div class="mr"><span>GPT-5.6 Luna</span><div class="mr-track"><i style="width:2.8%"></i></div><b>$0.08</b><em>Quality 55</em></div>
+            <div class="mr"><span>Gemini 3.7 Flash</span><div class="mr-track"><i style="width:16%"></i></div><b>$0.47</b><em>Quality 61</em></div>
+            <div class="mr"><span>Kimi K3</span><div class="mr-track"><i style="width:30.4%"></i></div><b>$0.90</b><em>Quality 63</em></div>
+            <div class="mr"><span>Claude Opus 5</span><div class="mr-track"><i style="width:100%"></i></div><b>$2.96</b><em>Quality 67</em></div>
+          </div>
+        </div>
+        <div class="router-out">
+          <div class="ro-row"><span>Always the frontier model</span><div class="ro-track"><div class="ro-fill c" id="rt-bar-f" style="width:100%"></div></div><b id="rt-f">$2.96</b></div>
+          <div class="ro-row"><span>Auto-routed by task</span><div class="ro-track"><div class="ro-fill g" id="rt-bar-a"></div></div><b id="rt-a">$0.67</b></div>
+          <div class="ro-save"><span class="num" id="rt-save">77%</span><span>lower average model cost per task</span></div>
+          <div class="ro-month">At 100,000 tasks a month, that's <b id="rt-m-a">$67K</b> instead of <b id="rt-m-f">$296K</b>.</div>
+        </div>
+      </div>
+      <p class="fine">This is illustrative. It uses average cost per task from <span class="glean-word">Glean</span>'s analysis of 1,000 enterprise tasks across 37 model configurations. <span class="glean-word">Glean</span>'s auto-routing chooses per task and may pick other models.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 CONNECTORS -->
+<section id="connectors" data-glean-id="section-connectors">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 · Connectors</div>
+      <div>
+        <h2 data-glean-id="connectors-title">Mapped to a typical enterprise stack</h2>
+        <p>These are systems engineering and operations teams commonly work across. Connector counts matter less than how each of these specific systems connects.</p>
+      </div>
+    </div>
+    <div class="conn-legend reveal">
+      <span class="pill native">Native · indexed</span>
+      <span class="pill setup">Available · extra setup</span>
+      <span class="pill partner">Partner or MCP add-on</span>
+      <span class="pill custom">Custom build · validate</span>
+    </div>
+    <div class="conn reveal" data-glean-id="connector-matrix">
+      <div class="h">System</div><div class="h hide-sm">AWS Quick</div><div class="h hide-sm"><span class="glean-word">Glean</span></div>
+
+      <div class="sys" data-glean-id="conn-sharepoint">SharePoint &amp; OneDrive<small>Documents, sites, libraries</small></div>
+      <div class="cell"><span class="pill native">Knowledge base</span><p>Indexed into a Quick knowledge base that syncs daily by default. Document-level ACLs must be chosen when the knowledge base is created, and that setting can't be changed later.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexed plus real-time search, scoped to each user's SharePoint permissions.</p></div>
+
+      <div class="sys" data-glean-id="conn-teams">Teams &amp; Outlook<small>Chats, channels, email</small></div>
+      <div class="cell"><span class="pill setup">Action only</span><p>Action connectors send messages, schedule meetings and work with mail through live calls. Neither can be indexed as a knowledge base.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Teams conversations and files plus Outlook mail, permission-aware.</p></div>
+
+      <div class="sys" data-glean-id="conn-jira">Jira<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Action only · Cloud</span><p>Jira Cloud is an action connector that creates, updates and searches issues live. It can't be a knowledge base, and Jira Data Center isn't listed.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Atlassian Cloud and Jira Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-confluence">Confluence<small>Cloud or Data Center</small></div>
+      <div class="cell"><span class="pill setup">Cloud knowledge base</span><p>Confluence Cloud can be indexed, with daily sync by default. Confluence Data Center isn't listed.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Native connectors for Confluence Cloud and Data Center.</p></div>
+
+      <div class="sys" data-glean-id="conn-ado">Azure DevOps<small>Wikis, work items, repos</small></div>
+      <div class="cell"><span class="pill partner">MCP / custom</span><p>Not in Quick's supported integrations. Reaching it takes an MCP server, OpenAPI or REST connector, which makes live calls rather than indexing.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Wikis, work items, boards, source files, commits and pull requests. Permissions map through Microsoft Entra ID.</p></div>
+
+      <div class="sys" data-glean-id="conn-windchill">PTC Windchill<small>PLM · engineering documents</small></div>
+      <div class="cell"><span class="pill partner">MCP / custom</span><p>No Windchill integration is listed. Connecting it takes PTC's MCP server or a custom OpenAPI or REST connector, which makes live calls rather than indexing.</p></div>
+      <div class="cell"><span class="pill native">Native · indexed</span><p>Indexes Windchill documents and honors Windchill access controls. On-premises instances connect through a proxy or VPN.</p></div>
+
+      <div class="sys" data-glean-id="conn-msproject">Microsoft Project<small>Schedules, plans</small></div>
+      <div class="cell"><span class="pill custom">Validate in scoping</span><p>Project files in SharePoint or OneDrive can be indexed through a knowledge base. Plans that live elsewhere need a custom connector.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Validated in Scoping</span><p>Project files in SharePoint or OneDrive are indexed. Other sources go through the Indexing API.</p></div>
+
+      <div class="sys" data-glean-id="conn-testlab">Internal systems<small>Proprietary / homegrown</small></div>
+      <div class="cell"><span class="pill custom">Custom connector</span><p>MCP, OpenAPI or REST API action connectors, or documents staged in S3 for indexing.</p></div>
+      <div class="cell"><span class="pill custom">Native &amp; Custom Connector Options</span><p>Indexing API, custom connector or MCP.</p></div>
+
+      <div class="sys last" data-glean-id="conn-buildtime">Connector Build &amp; Update Time</div>
+      <div class="cell last" data-glean-id="conn-buildtime-ms"><span class="pill setup">Manual/Code &amp; Security Process</span><p><b>Build:</b> Weeks/Month</p><p><b>Updates &amp; Monitoring:</b> Manual/Bot Mgmt</p></div>
+      <div class="cell last" data-glean-id="conn-buildtime-glean"><span class="pill native">Hours or Days</span><p>+200 Native, Custom w/in Hours or Days</p><p><b>Updates:</b> Automatic</p></div>
+    </div>
+    <div class="conn-take reveal">
+      <div class="take" data-glean-id="conn-take-1"><b>Windchill is the tiebreaker</b><span>For engineering and R&amp;D teams, the PLM system is where answers live. <span class="glean-word">Glean</span> indexes it natively. AWS Quick needs a custom MCP or API connector.</span></div>
+      <div class="take" data-glean-id="conn-take-2"><b>Indexed, not just connected</b><span>AWS Quick lists dozens of integrations, but only six can feed a knowledge base: S3, SharePoint, OneDrive, Google Drive, Confluence Cloud and a web crawler. In <span class="glean-word">Glean</span>, one indexed connector serves every team and agent.</span></div>
+      <div class="take" data-glean-id="conn-take-3"><b>Custom systems join the same index</b><span>Homegrown and proprietary tools connect through <span class="glean-word">Glean</span>'s Indexing API, so they're searchable alongside everything else.</span></div>
+    </div>
+    <div class="fresh reveal" data-glean-id="freshness-clock">
+      <div class="router-head"><div class="k">Try it</div><h3>A gate decision is updated at 9:00 a.m. When can AI cite it?</h3><p>Drag the clock through the day.</p></div>
+      <div class="clock-row"><span class="clock" id="fr-time">9:30 a.m.</span><input type="range" id="fr-t" min="0" max="420" step="15" value="30" aria-label="Time of day"></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot gl"></span> <span class="glean-word">Glean</span></span><div class="fr-track"><div class="fr-fill g" id="fr-g"></div></div><span class="fr-state ok" id="fr-gs">Citing the new version</span></div>
+      <div class="fr-lane"><span class="fr-name"><span class="dot ms"></span> AWS Quick knowledge base</span><div class="fr-track"><div class="fr-fill c" id="fr-c"></div></div><span class="fr-state" id="fr-cs">Still citing the old version</span></div>
+      <div class="fr-axis"><span>9 a.m.</span><span>11 a.m.</span><span>1 p.m.</span><span>3 p.m.</span><span>4 p.m.</span></div>
+      <p class="fine"><span class="glean-word">Glean</span> syncs changes from source systems in real time. AWS Quick knowledge bases, including SharePoint, OneDrive and Confluence, refresh daily by default. Admins can set a shorter schedule.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 GOVERNANCE -->
+<section id="governance" data-glean-id="section-governance">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 · Governance &amp; security</div>
+      <div>
+        <h2 data-glean-id="governance-title">One set of guardrails, every AI tool</h2>
+        <p>Most IT teams want fewer unvetted AI tools, not more. AWS Quick governs activity inside Quick. <span class="glean-word">Glean</span> governs <span class="glean-word">Glean</span>, and it also puts guardrails on Copilot, Claude, ChatGPT and Cursor when they call <span class="glean-word">Glean</span>.</p>
+      </div>
+    </div>
+    <div class="gov reveal">
+      <div class="card" data-glean-id="gov-oversharing"><div class="k">Data</div><h4>Catch oversharing before AI does</h4><p><span class="glean-word">Glean</span> Protect detects overshared or externally exposed sensitive content and fixes it before it appears in search or agent answers. Out-of-the-box policies start working right away.</p><div class="vs"><b>Why it matters:</b> it protects BD, M&amp;A, HR and regulatory content across every business unit.</div></div>
+      <div class="card" data-glean-id="gov-guardrails"><div class="k">AI security</div><h4>Runtime guardrails on every call</h4><p><span class="glean-word">Glean</span> Protect+ blocks prompt injection, jailbreak attempts, malicious code and toxic content across Assistant, agents and external tool calls.</p><div class="vs"><b>AWS Quick:</b> Enterprise Guardrails screen chat prompts in Detect or Enforce mode, for users and groups inside Quick.</div></div>
+      <div class="card" data-glean-id="gov-gateway"><div class="k">Shadow AI</div><h4>Govern the tools people already use</h4><p>The <span class="glean-word">Glean</span> MCP Gateway exposes 2,000+ governed tools to Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint. Permissions, policy and audit apply to every call.</p><div class="vs"><b>Why it matters:</b> it gives teams a sanctioned way to stop using personal ChatGPT and Cursor accounts.</div></div>
+      <div class="card" data-glean-id="gov-agents"><div class="k">Agents</div><h4>Agents can't exceed the user</h4><p>Agents follow each user's permissions, so they see only the data and take only the actions that user already has. Admins control who can create, edit and share agents.</p><div class="vs"><b>AWS Quick:</b> document ACLs apply only to ACL-aware knowledge bases on five sources, and the setting is fixed when the knowledge base is created.</div></div>
+      <div class="card" data-glean-id="gov-spend"><div class="k">Spend</div><h4>Limits by organization, team, user and agent</h4><p>Choose alert-only or enforced limits, pooled team budgets and approvals for limit increases, with usage visible by department, model and agent.</p><div class="vs"><b>AWS Quick:</b> limit profiles cap agent hours and storage per user. A group's limit applies to each member separately, not as a pooled budget.</div></div>
+      <div class="card" data-glean-id="gov-hosting"><div class="k">Deployment</div><h4>Your cloud, if you want it</h4><p><span class="glean-word">Glean</span> runs as SaaS or in your own AWS or GCP environment, and it's available on AWS Marketplace. Single sign-on and mirrored source permissions mean IT doesn't manage new access lists.</p><div class="vs"><b>AWS Quick:</b> runs as an AWS-managed service, on AWS only.</div></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- 06 BUILD IT YOURSELF -->
+<section id="build" data-glean-id="section-build">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">06 · Build it yourself</div>
+      <div>
+        <h2 data-glean-id="build-title">Your agent, your permissions, no IT ticket</h2>
+        <p>Any employee can describe a workflow in plain English, and <span class="glean-word">Glean</span> builds the agent for them. By default the agent runs with the permissions of whoever runs it, so it can only see what that person can already see. IT sets the guardrails once, and after that nobody files a ticket per agent.</p>
+      </div>
+    </div>
+    <div class="diy reveal">
+      <div class="builder" data-glean-id="build-demo">
+        <div class="builder-top"><h3><span class="dot gl"></span> A program manager builds an agent</h3><button type="button" class="btn" id="b-play">▶ Play</button></div>
+        <div class="prompt" aria-live="polite"><span class="who">Described in plain English</span><span id="b-text"></span><span class="caret" id="b-caret"></span></div>
+        <ol class="bsteps" id="b-steps">
+          <li><span class="k">Trigger</span><span class="d">Every Monday, 8:00 a.m.<span>Personal schedule. No admin setup needed.</span></span></li>
+          <li><span class="k">Step 1</span><span class="d">Search Jira for NPI program items updated in the last 7 days<span>Uses the PM's own Jira access</span></span></li>
+          <li><span class="k">Step 2</span><span class="d">Find Windchill documents that changed for the same programs<span>Honors Windchill access controls</span></span></li>
+          <li><span class="k">Step 3</span><span class="d">Check them against the gate checklist in Confluence and flag blockers<span><span class="glean-word">Glean</span> picks the model for this reasoning step</span></span></li>
+          <li><span class="k">Step 4</span><span class="d">Write a one-page summary, cite every source, and send it to me<span>Share it later with the PMO, a department or an IdP group</span></span></li>
+        </ol>
+        <div class="bstatus" id="b-status"></div>
+      </div>
+      <div class="runas" data-glean-id="build-runas">
+        <h3>Same agent, different person</h3>
+        <p class="sub">Run the PM's agent as someone else and watch what it can reach.</p>
+        <div class="seg" role="group" aria-label="Run as">
+          <button type="button" data-as="pm" aria-pressed="true">Run as program manager</button>
+          <button type="button" data-as="bd" aria-pressed="false">Run as BD director</button>
+        </div>
+        <ul class="srcs" id="ra-list">
+          <li data-pm="1" data-bd="1"><div>Jira · NPI program board<small>Shared across the PMO</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="1"><div>Windchill · released design documents<small>Engineering access group</small></div><span class="ok">Included</span></li>
+          <li data-pm="1" data-bd="0"><div>Confluence · gate review checklist<small>PMO space</small></div><span class="ok">Included</span></li>
+          <li data-pm="0" data-bd="1"><div>SharePoint · acquisition diligence folder<small>Restricted to BD &amp; M&amp;A</small></div><span class="no">No access</span></li>
+        </ul>
+        <div class="note" id="ra-note"><b>The PM's run never sees the diligence folder.</b> The agent didn't need special rules for that, because it inherits each user's existing permissions.</div>
+      </div>
+    </div>
+    <div class="triad reveal" data-glean-id="build-triad">
+      <div class="col" data-glean-id="build-it-once"><div class="k">IT sets once</div><h4>Guardrails, not tickets</h4><ul><li>Who can create and publish agents (on for all employees by default)</li><li>Which tools and actions agents can use</li><li>The widest audience an agent can be shared with</li><li>Optional review before changes to shared agents go live</li><li>Monthly spend limits by team, user or agent</li></ul></div>
+      <div class="col mid" data-glean-id="build-individuals"><div class="k">Employees do on their own</div><h4>Build, run, share</h4><ul><li>Describe a goal in Auto mode, or lay out exact steps in a workflow</li><li>Start from a template and refine it in plain English</li><li>Run on demand, on a personal schedule or when content changes</li><li>Share with teammates, a department or an IdP group</li><li>Invite editors to help build</li></ul></div>
+      <div class="col" data-glean-id="build-enforced"><div class="k">Enforced on every run</div><h4>Security that travels with the user</h4><ul><li>Agents run with the current user's permissions by default</li><li>The same rules apply in Slack and through the API</li><li>Agent access policies can only narrow access, never widen it</li><li>Permission changes in source systems sync automatically</li><li>Protect+ guardrails block prompt injection and unsafe tool use</li></ul></div>
+    </div>
+    <div class="maker reveal" data-glean-id="build-quick-builder">
+      <div class="lbl"><small>For comparison</small>What an AWS Quick builder needs first</div>
+      <ul>
+        <li>Admin-granted permission to create chat agents, on a plan and role that include it</li>
+        <li>The Enterprise plan, at $40 per user per month, to build Quick Automate workflows</li>
+        <li>Knowledge bases already set up for each source, with the ACL mode chosen at creation</li>
+        <li>Separate sharing for the agent and for each space, action and knowledge base it uses</li>
+        <li>Admin approval to share Flows, unless creators are allowed to share without it</li>
+        <li>An agent-hour budget, since every run, including scheduled ones, draws hours down</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+<!-- 07 ADOPTION -->
+<section id="adoption" data-glean-id="section-adoption">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">07 · Day-one adoption</div>
+      <div>
+        <h2 data-glean-id="adoption-title">A build backlog vs. a product people open every day</h2>
+        <p>With AWS Quick, knowledge arrives one knowledge base at a time, and every run is metered. With <span class="glean-word">Glean</span>, every employee gets search and an assistant as soon as sources connect, and teams add agents from there.</p>
+      </div>
+    </div>
+    <div class="lanes reveal">
+      <div class="lane ms" data-glean-id="lane-ms">
+        <div class="lane-head"><h3><span class="dot ms"></span> AWS Quick · repeated for each source and team</h3><span>Value arrives one knowledge base at a time</span></div>
+        <div class="steps s6">
+          <div class="st"><b>1</b>Pick a plan for each user</div>
+          <div class="st"><b>2</b>Set up the integration</div>
+          <div class="st"><b>3</b>Create a knowledge base and fix its ACL mode</div>
+          <div class="st"><b>4</b>Build spaces and chat agents</div>
+          <div class="st"><b>5</b>Share each agent, space and knowledge base</div>
+          <div class="st"><b>6</b>Monitor agent hours and storage</div>
+        </div>
+        <div class="loop">↻ Each new source and team repeats steps 2–6.</div>
+      </div>
+      <div class="lane gl" data-glean-id="lane-glean">
+        <div class="lane-head"><h3><span class="dot gl"></span> <span class="glean-word">Glean</span> · set up once</h3><span>Every employee sees value as soon as sources connect</span></div>
+        <div class="steps s3">
+          <div class="st"><b>Weeks 1–2</b>Connect sources with SSO and permissions</div>
+          <div class="st"><b>Day one for users</b>Everyone searches and asks across systems</div>
+          <div class="st"><b>Ongoing</b>Teams build agents in plain language, governed from one console</div>
+        </div>
+        <div class="loop">→ New agents reuse the connectors and guardrails already in place.</div>
+      </div>
+    </div>
+    <div class="proof reveal" data-glean-id="adoption-proof">
+      <div class="p"><div class="v" data-count="140" data-suffix="K">140K</div><div class="l">users at a global automaker, from 0 to company-wide in 90 days</div></div>
+      <div class="p"><div class="v">80–90%</div><div class="l">weekly active use at the same automaker</div></div>
+      <div class="p"><div class="v" data-count="6" data-suffix="">6</div><div class="l">average queries per user per day across <span class="glean-word">Glean</span> customers</div></div>
+      <div class="p"><div class="v" data-count="40" data-suffix="%">40%</div><div class="l">DAU/MAU across <span class="glean-word">Glean</span> customers, vs. 10–20% for typical SaaS</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 TOGETHER -->
+<section id="together" data-glean-id="section-together">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">08 · Better together</div>
+      <div>
+        <h2 data-glean-id="together-title">Already standardizing on AWS? Keep AWS Quick.</h2>
+        <p><span class="glean-word">Glean</span> doesn't have to replace AWS Quick. Quick can connect to <span class="glean-word">Glean</span> as an MCP integration and pick up <span class="glean-word">Glean</span>'s connectors, permissions and model routing without rebuilding them.</p>
+      </div>
+    </div>
+    <div class="flow reveal" data-glean-id="together-flow">
+      <div class="step"><div class="n">1</div><div class="line"></div><h4>Turn on <span class="glean-word">Glean</span> MCP</h4><p>An admin enables <span class="glean-word">Glean</span>'s OAuth server and MCP server in the <span class="glean-word">Glean</span> Admin console.</p></div>
+      <div class="step"><div class="n">2</div><div class="line"></div><h4>Add the integration</h4><p>In AWS Quick, add a Model Context Protocol integration and point it to <span class="glean-word">Glean</span>'s MCP server.</p></div>
+      <div class="step"><div class="n">3</div><div class="line"></div><h4>Sign in once</h4><p>Connect with OAuth 2.0. Each user's <span class="glean-word">Glean</span> permissions carry through to the agent.</p></div>
+      <div class="step"><div class="n">4</div><div class="line"></div><h4>Ask across systems</h4><p>The agent calls <span class="glean-word">Glean</span> search, chat and document reading automatically when a question needs them.</p></div>
+    </div>
+    <div class="together-note reveal">
+      <div class="ov" data-glean-id="together-ms"><div class="k">AWS Quick keeps</div><h4>AWS-native BI and automation</h4><p>Quick Sight dashboards, Quick Automate processes and agents grounded in S3 and Redshift data.</p></div>
+      <div class="ov diff" data-glean-id="together-glean"><div class="k"><span class="glean-word">Glean</span> adds</div><h4>Reach, model choice and guardrails</h4><p>Windchill, Jira, Confluence and Azure DevOps, plus spend limits and Protect+ guardrails on every call.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 QUESTIONS -->
+<section id="questions" data-glean-id="section-questions">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">09 · Pressure test</div>
+      <div>
+        <h2 data-glean-id="questions-title">Six questions to settle "they're the same"</h2>
+        <p>Ask both vendors the same questions about your own systems.</p>
+      </div>
+    </div>
+    <div class="qs-bar reveal"><button type="button" class="btn ghost" id="qs-all">Reveal all of <span class="glean-word">Glean</span>'s answers</button></div>
+    <div class="qs reveal">
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-budget"><b>What will agent hours cost at our scale, and can we cap it by team?</b><span>Include Smart-mode burn, scheduled runs, time waiting on tools, index storage overage and the $250 account fee.</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Monthly limits by organization, team, user and agent, either alert-only or enforced, plus pooled team budgets. There are no index storage fees.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-models"><b>Who decides which model answers?</b><span>Can we see which model ran, route by task and limit premium models by group?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>You decide. 35+ models are auto-routed by task, and admins can hide premium models or apply an Economy policy to any group.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-windchill"><b>How does Windchill content get in, and who maintains it?</b><span>Knowledge base, action connector, MCP or custom build? Which team supports it over time?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Through a native <span class="glean-word">Glean</span> connector that indexes Windchill documents and honors Windchill access controls. <span class="glean-word">Glean</span> builds and maintains it.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-shadow"><b>How does this reduce shadow AI?</b><span>Does it govern only its own agents, or also the ChatGPT, Claude and Cursor use already happening?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>The <span class="glean-word">Glean</span> MCP Gateway governs tool calls from Copilot, Claude, ChatGPT, Cursor and Gemini through one endpoint, with Protect+ guardrails on every call.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-fresh"><b>How quickly do content and permission changes reach AI?</b><span>If a gate document changes or an M&amp;A folder is locked down at 9 a.m., when does AI reflect it?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em><span class="glean-word">Glean</span> syncs content and permission changes from the source in real time and checks permissions on every search, Assistant answer and agent run.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+      <button type="button" class="q" aria-expanded="false" data-glean-id="q-self-serve"><b>Can a PM build and share an agent this afternoon without filing a ticket?</b><span>And will that agent see only what each person running it is allowed to see?</span><span class="ans"><em><span class="glean-word">Glean</span>'s answer</em>Yes, when agent creation is on, which is the default. The agent runs with each person's own permissions.</span><span class="hint">Tap for <span class="glean-word">Glean</span>'s answer</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- 09 NEXT -->
+<section id="next" data-glean-id="section-next">
+  <div class="wrap">
+    <div class="cta reveal" data-glean-id="cta">
+      <div>
+        <div class="eyebrow" style="color:var(--artifact-gold-mark)">Proposed next step</div>
+        <h2 data-glean-id="cta-title">Same questions. Both platforms. Measured.</h2>
+        <p>Run a short side-by-side on your own real questions, and let the results decide.</p>
+        <ul>
+          <li>3–5 questions that span Jira, Confluence, SharePoint and Windchill</li>
+          <li>Score correctness, cited sources, permissions and time to answer</li>
+          <li>Compare actual cost per answer and the spend controls each platform offers</li>
+        </ul>
+      </div>
+      <div class="contact" data-glean-id="cta-contact">
+        <div class="k">Start the conversation</div>
+        <div class="nm" id="ae-name">Your <span class="glean-word">Glean</span> account team</div>
+        <div id="ae-title">Strategic Accounts, <span class="glean-word">Glean</span></div>
+        <div style="margin-top:10px" id="ae-email-wrap" hidden><a id="ae-email" href="#"></a></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer data-glean-id="footer">
+  <div class="wrap">
+    <p><b>Notes and sources.</b> Prepared by <span class="glean-word">Glean</span>, December 2026. AWS Quick prices, allowances and overage rates come from AWS's public <a href="https://aws.amazon.com/quick/pricing/" target="_blank" rel="noopener">AWS Quick pricing</a> page. Connector, sync and permission details come from the AWS Quick User Guide: <a href="https://docs.aws.amazon.com/quick/latest/userguide/supported-integrations.html" target="_blank" rel="noopener">Supported integrations</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/knowledge-base-integrations.html" target="_blank" rel="noopener">Knowledge bases</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/best-practices-security.html" target="_blank" rel="noopener">Best practices for security</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/limit-profiles.html" target="_blank" rel="noopener">Limit profiles</a>, <a href="https://docs.aws.amazon.com/quick/latest/userguide/guardrails.html" target="_blank" rel="noopener">AI guardrails</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/using-quick-chat.html" target="_blank" rel="noopener">chat modes</a>. AWS pricing and features change often, so confirm current terms with your AWS account team.</p>
+    <p>The calculator uses illustrative scenarios built from AWS's published plan prices, allowances and overage rates. It assumes even usage across users and treats 1 TB as 1,000 GB. It isn't a forecast or a quote, and it excludes Quick Sight SPICE, pixel-perfect reports and negotiated AWS discounts. <span class="glean-word">Glean</span>'s token and model figures come from <span class="glean-word">Glean</span>'s <a href="https://www.glean.com/blog/go-glean-cowork" target="_blank" rel="noopener">August 2026 internal benchmark</a> against Claude Cowork on Claude Sonnet 5 across 180+ synthetic enterprise tasks, plus a separate cost-quality analysis of 37 model configurations. Results vary by workload and model mix. Governance and spend-control details come from <span class="glean-word">Glean</span>'s documentation on <a href="https://docs.glean.com/administration/management/usage/set-usage-limits-and-alerts" target="_blank" rel="noopener">usage limits</a>, <a href="https://docs.glean.com/administration/protect/overview" target="_blank" rel="noopener"><span class="glean-word">Glean</span> Protect</a>, the <a href="https://docs.glean.com/administration/platform/mcp/mcp-gateway" target="_blank" rel="noopener">MCP Gateway</a>, <a href="https://docs.glean.com/agents/concepts/sharing-permissions" target="_blank" rel="noopener">agent sharing and permissions</a> and <a href="https://docs.glean.com/administration/managing-agents/agent-access" target="_blank" rel="noopener">agent access</a>. AWS Quick builder requirements come from AWS's <a href="https://docs.aws.amazon.com/quicksuite/latest/userguide/custom-agents.html" target="_blank" rel="noopener">custom chat agents</a> and <a href="https://docs.aws.amazon.com/quick/latest/userguide/custom-permissions.html" target="_blank" rel="noopener">custom permissions</a> documentation. The builder demo and run-as example use illustrative sample data. Adoption figures are customer-reported or <span class="glean-word">Glean</span> platform averages.</p>
+    <p>No customer logos or customer data are used. System names are representative examples of a typical enterprise stack. Final connector scope is confirmed during technical review.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reveal on scroll
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) { els.forEach(function(e){e.classList.add('in');}); }
+  else {
+    var io = new IntersectionObserver(function(entries){ entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target);} }); }, {threshold:.12});
+    els.forEach(function(e){ io.observe(e); });
+  }
+  // Token bars
+  function fillBars(){ document.querySelectorAll('#tokbars .bar-fill').forEach(function(b){ b.style.width = b.getAttribute('data-w') + '%'; }); }
+  var tb = document.getElementById('tokbars');
+  if (reduce || !('IntersectionObserver' in window)) fillBars();
+  else { var io2 = new IntersectionObserver(function(en){ if(en[0].isIntersecting){ fillBars(); io2.disconnect(); } }, {threshold:.3}); io2.observe(tb); }
+  // Nav active state
+  var links = Array.prototype.slice.call(document.querySelectorAll('#navlinks a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function onScroll(){
+    var y = window.scrollY + 120, idx = -1;
+    secs.forEach(function(s,i){ if(s && s.offsetTop <= y) idx = i; });
+    links.forEach(function(a,i){ a.classList.toggle('active', i===idx); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  // Calculator (AWS Quick agent hours)
+  var $ = function(id){ return document.getElementById(id); };
+  var plans = {
+    ess:{price:3, hours:1, promoHours:3, gb:1, name:'Essentials'},
+    pro:{price:20, hours:8, gb:25, name:'Professional'},
+    ent:{price:40, hours:18, gb:50, name:'Enterprise'}
+  };
+  var pEss=$('p-ess'), pPro=$('p-pro'), pEnt=$('p-ent'), rH=$('r-hours'), rS=$('r-storage'), rU=$('r-users');
+  var presets = {
+    light:{plan:'ess', hours:2, storage:1},
+    everyday:{plan:'pro', hours:8, storage:20},
+    pmo:{plan:'pro', hours:14, storage:30},
+    auto:{plan:'ent', hours:30, storage:60}
+  };
+  function fmtMoney(n){ return '$' + (n>=100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)); }
+  function curPlan(){ return pEss.checked ? 'ess' : (pEnt.checked ? 'ent' : 'pro'); }
+  function cost(p, users, hrs, tb, allowance){
+    var seats = p.price*users, fee = 250;
+    var overHrs = Math.max(0, hrs - allowance)*users, over = overHrs*3;
+    var overGB = Math.max(0, tb*1000 - p.gb*users), stor = overGB*5;
+    return {seats:seats, fee:fee, over:over, overHrs:overHrs, stor:stor, total:seats+fee+over+stor};
+  }
+  function calc(){
+    var k = curPlan(), p = plans[k];
+    var users = parseInt(rU.value,10), hrs = parseInt(rH.value,10), tb = parseInt(rS.value,10);
+    var c = cost(p, users, hrs, tb, p.hours);
+    $('v-hours').textContent = hrs;
+    $('v-storage').textContent = tb + ' TB';
+    $('v-users').textContent = users.toLocaleString('en-US');
+    $('o-peruser').textContent = fmtMoney(c.total/users);
+    $('o-list').textContent = 'vs. $' + p.price + ' ' + p.name + ' list price';
+    $('o-over').textContent = fmtMoney(c.over);
+    $('o-overhrs').textContent = Math.round(c.overHrs).toLocaleString('en-US') + ' hours over the allowance';
+    $('o-total').textContent = fmtMoney(c.total);
+    if (k === 'ess') { var promo = cost(p, users, hrs, tb, p.promoHours); $('o-annual').textContent = fmtMoney(promo.total) + ' until Jan 31, 2027, with 3 included hours'; }
+    else { $('o-annual').textContent = fmtMoney(c.total*12) + ' a year'; }
+    var tot = c.total||1;
+    $('s1').style.width=(c.seats/tot*100)+'%'; $('s2').style.width=(c.fee/tot*100)+'%'; $('s3').style.width=(c.over/tot*100)+'%'; $('s4').style.width=(c.stor/tot*100)+'%';
+    [['m-ess',pEss],['m-pro',pPro],['m-ent',pEnt]].forEach(function(q){ $(q[0]).classList.toggle('off', !q[1].checked); });
+  }
+  function applyPreset(k){
+    var p = presets[k]; pEss.checked = p.plan==='ess'; pPro.checked = p.plan==='pro'; pEnt.checked = p.plan==='ent'; rH.value=p.hours; rS.value=p.storage;
+    document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-preset')===k ? 'true':'false'); });
+    calc();
+  }
+  document.querySelectorAll('.presets button').forEach(function(b){ b.addEventListener('click', function(){ applyPreset(b.getAttribute('data-preset')); }); });
+  [pEss,pPro,pEnt].forEach(function(e){ e.addEventListener('change', function(){ clearPreset(); calc(); }); });
+  [rH,rS].forEach(function(e){ e.addEventListener('input', function(){ clearPreset(); calc(); }); });
+  rU.addEventListener('input', calc);
+  function clearPreset(){ document.querySelectorAll('.presets button').forEach(function(b){ b.setAttribute('aria-pressed','false'); }); }
+  applyPreset('pmo');
+
+  window.gleanArtifact = window.gleanArtifact || {};
+  window.gleanArtifact.revealElement = function(id){
+    var el = document.querySelector('[data-glean-id="'+id+'"]');
+    if (!el) return Promise.resolve();
+    var r = el.closest('.reveal') || (el.classList.contains('reveal') ? el : null);
+    if (r) r.classList.add('in');
+    el.querySelectorAll('.reveal').forEach(function(x){ x.classList.add('in'); });
+    if (el.querySelector('#tokbars') || el.id==='tokbars' || el.closest('[data-glean-id="glean-token-efficiency"]')) fillBars();
+    return Promise.resolve();
+  };
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var text = "Every Monday at 8, check Jira and Windchill for NPI program items that changed last week, flag anything blocking the next gate review, and send me a summary with sources.";
+  var tEl = document.getElementById('b-text'), steps = document.querySelectorAll('#b-steps li'), status = document.getElementById('b-status'), btn = document.getElementById('b-play'), caret = document.getElementById('b-caret');
+  var timers = [];
+  function clear(){ timers.forEach(clearTimeout); timers = []; }
+  function showAll(){ tEl.textContent = text; steps.forEach(function(li){ li.classList.add('on'); }); status.innerHTML = '<b>✓ Agent ready</b> · built in plain English, with no IT ticket'; caret.style.display='none'; btn.textContent = '↻ Replay'; }
+  function play(){
+    clear(); tEl.textContent = ''; status.textContent = ''; caret.style.display='inline-block';
+    steps.forEach(function(li){ li.classList.remove('on'); });
+    if (reduce) { showAll(); return; }
+    btn.textContent = '■ Playing';
+    var i = 0;
+    (function type(){ if (i <= text.length) { tEl.textContent = text.slice(0, i); i += 2; timers.push(setTimeout(type, 18)); } else {
+      status.textContent = 'Glean is drafting the steps…';
+      steps.forEach(function(li, k){ timers.push(setTimeout(function(){ li.classList.add('on'); }, 350 + k*380)); });
+      timers.push(setTimeout(showAll, 350 + steps.length*380 + 200));
+    } })();
+  }
+  btn.addEventListener('click', play);
+  showAll();
+  var started = false;
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(en){ if (en[0].isIntersecting && !started) { started = true; play(); io.disconnect(); } }, {threshold:.5});
+    io.observe(document.querySelector('[data-glean-id="build-demo"]'));
+  }
+  var notes = {
+    pm: '<b>The PM\u2019s run never sees the diligence folder.</b> The agent didn\u2019t need special rules for that, because it inherits each user\u2019s existing permissions.',
+    bd: '<b>The BD director sees diligence files but not the PMO checklist.</b> Same agent, same steps. Each run follows the permissions of the person running it.'
+  };
+  function setAs(who){
+    document.querySelectorAll('.seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-as')===who ? 'true' : 'false'); });
+    document.querySelectorAll('#ra-list li').forEach(function(li){
+      var ok = li.getAttribute('data-'+who) === '1', pill = li.querySelector('span:last-child');
+      li.classList.toggle('locked', !ok); pill.className = ok ? 'ok' : 'no'; pill.textContent = ok ? 'Included' : 'No access';
+    });
+    document.getElementById('ra-note').innerHTML = notes[who];
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){ b.addEventListener('click', function(){ setAs(b.getAttribute('data-as')); }); });
+  setAs('pm');
+  window.addEventListener('beforeprint', showAll);
+})();
+</script>
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* Full-width title fit */
+  var title = $('fit-title');
+  function fit(){
+    if (!title) return;
+    title.style.fontSize = '100px';
+    var p = title.parentElement, cs = getComputedStyle(p);
+    var avail = p.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    var w = title.getBoundingClientRect().width;
+    if (w > 0) title.style.fontSize = Math.max(28, Math.min(360, 100 * avail * 0.97 / w)) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  var rule = document.querySelector('.title-rule');
+  if (rule) { if (reduce) rule.classList.add('in'); else setTimeout(function(){ rule.classList.add('in'); }, 120); }
+
+  /* Reading progress */
+  var nav = document.querySelector('.topnav');
+  if (nav) {
+    var bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden','true'); nav.appendChild(bar);
+    var onP = function(){ var h = document.documentElement.scrollHeight - window.innerHeight; bar.style.width = (h > 0 ? Math.min(100, window.scrollY / h * 100) : 0) + '%'; };
+    window.addEventListener('scroll', onP, {passive:true}); onP();
+  }
+
+  /* Job picker */
+  var jobs = {
+    gate: {v:'gl', t:'Glean leads', h:'One answer across Jira, Windchill and Confluence',
+      gl:'Native connectors for all three, including Windchill, with each user\u2019s permissions enforced. A PM can ask today or schedule it as a weekly agent.',
+      ms:'Confluence Cloud can be indexed, but Jira is action-only and Windchill has no listed integration. The agent stitches live calls and custom MCP together, and every second is metered.'},
+    assistant: {v:'gl', t:'Glean leads', h:'Value in week one, not after a knowledge-base backlog',
+      gl:'Search and Assistant work as soon as sources connect. PMs can build their own agents within their permissions.',
+      ms:'Every user needs a plan, and knowledge bases are set up source by source. Only six sources can be indexed.'},
+    shadow: {v:'gl', t:'Glean leads', h:'Govern the AI tools people already use',
+      gl:'The MCP Gateway gives Copilot, Claude, ChatGPT, Cursor and Gemini a governed endpoint. Protect+ guardrails and spend limits apply to every call.',
+      ms:'Enterprise Guardrails screen prompts inside Quick. They don\u2019t extend controls to Copilot, Claude, ChatGPT or Cursor.'},
+    bi: {v:'ms', t:'AWS Quick leads', h:'Dashboards and BI on AWS data',
+      gl:'Glean can analyze files and records and adds the context behind the numbers, but it isn\u2019t a dashboard authoring tool.',
+      ms:'A natural fit. Quick Sight dashboards and AWS data sources such as S3 and Redshift are built in.'},
+    automate: {v:'ms', t:'AWS Quick leads', h:'Long-running process automation across UIs and APIs',
+      gl:'Glean can supply the knowledge each step needs. Quick can call Glean as an MCP integration.',
+      ms:'Quick Automate orchestrates multi-step processes across UIs, APIs and teams, with human-in-the-loop steps, on the Enterprise plan.'},
+    both: {v:'both', t:'Better together', h:'Keep the AWS Quick agent, and add Glean as a tool',
+      gl:'Glean\u2019s MCP server gives the agent permission-aware search, chat and document reading across Windchill, Jira and Confluence.',
+      ms:'The agent stays in Quick. Add Glean as a Model Context Protocol integration and sign in with OAuth.'}
+  };
+  var out = $('job-out');
+  function setJob(k, animate){
+    var j = jobs[k]; if (!j) return;
+    document.querySelectorAll('#jobs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-job') === k ? 'true' : 'false'); });
+    var apply = function(){
+      var b = $('job-badge'); b.textContent = j.t; b.className = 'vp-badge ' + j.v;
+      $('job-title').textContent = j.h; $('job-gl').textContent = j.gl; $('job-ms').textContent = j.ms;
+      out.classList.remove('swap');
+    };
+    if (animate && !reduce) { out.classList.add('swap'); setTimeout(apply, 160); } else apply();
+  }
+  document.querySelectorAll('#jobs button').forEach(function(b){ b.addEventListener('click', function(){ setJob(b.getAttribute('data-job'), true); }); });
+  setJob('gate', false);
+
+  /* Routing explorer */
+  var C = {q:0.0819, e:0.4748, h:2.9605};
+  var rq = $('rt-q'), re = $('rt-e'), rh = $('rt-h');
+  function money(n){ return n >= 1000 ? '$' + Math.round(n/1000).toLocaleString('en-US') + 'K' : '$' + n.toFixed(2); }
+  function balance(changed){
+    var vals = {q:+rq.value, e:+re.value, h:+rh.value};
+    var others = ['q','e','h'].filter(function(x){ return x !== changed; });
+    var rest = 100 - vals[changed], sumO = vals[others[0]] + vals[others[1]];
+    if (sumO === 0) { vals[others[0]] = rest; vals[others[1]] = 0; }
+    else { var a = Math.round(rest * vals[others[0]] / sumO / 5) * 5; vals[others[0]] = a; vals[others[1]] = rest - a; }
+    rq.value = vals.q; re.value = vals.e; rh.value = vals.h;
+  }
+  function route(){
+    var q = +rq.value, e = +re.value, h = +rh.value;
+    $('rt-q-v').textContent = q + '%'; $('rt-e-v').textContent = e + '%'; $('rt-h-v').textContent = h + '%';
+    var auto = (q*C.q + e*C.e + h*C.h)/100, front = C.h;
+    $('rt-a').textContent = money(auto); $('rt-f').textContent = money(front);
+    $('rt-bar-a').style.width = (auto/front*100) + '%';
+    $('rt-save').textContent = Math.round((1 - auto/front)*100) + '%';
+    $('rt-m-a').textContent = money(auto*100000); $('rt-m-f').textContent = money(front*100000);
+  }
+  [['q',rq],['e',re],['h',rh]].forEach(function(p){ p[1].addEventListener('input', function(){ balance(p[0]); route(); }); });
+  route();
+
+  /* Freshness clock */
+  var ft = $('fr-t');
+  function clock(m){ var mins = 9*60 + m, h = Math.floor(mins/60), mm = mins % 60, ap = h >= 12 ? 'p.m.' : 'a.m.', hh = h > 12 ? h - 12 : h; return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap; }
+  function fresh(){
+    var m = +ft.value, pct = m/420*100;
+    $('fr-time').textContent = clock(m);
+    $('fr-g').style.width = pct + '%'; $('fr-c').style.width = pct + '%';
+    var cs = $('fr-cs');
+    if (m < 360) { cs.textContent = 'Still citing the old version'; cs.className = 'fr-state'; }
+    else { cs.textContent = 'Still old. Default sync is daily'; cs.className = 'fr-state maybe'; }
+  }
+  ft.addEventListener('input', fresh); fresh();
+
+  /* Pressure-test reveal */
+  var qs = document.querySelectorAll('button.q');
+  qs.forEach(function(b){ b.addEventListener('click', function(){ b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); syncAll(); }); });
+  var all = $('qs-all');
+  function syncAll(){ var open = Array.prototype.every.call(qs, function(b){ return b.getAttribute('aria-expanded') === 'true'; }); all.textContent = open ? 'Hide Glean\u2019s answers' : 'Reveal all of Glean\u2019s answers'; return open; }
+  all.addEventListener('click', function(){ var open = syncAll(); qs.forEach(function(b){ b.setAttribute('aria-expanded', open ? 'false' : 'true'); }); syncAll(); });
+
+  /* Count-up stats */
+  var counters = document.querySelectorAll('[data-count]');
+  function runCount(el){
+    var target = +el.getAttribute('data-count'), suf = el.getAttribute('data-suffix') || '';
+    if (reduce) { el.textContent = target + suf; return; }
+    var t0 = null, dur = 450;
+    function step(ts){ if (!t0) t0 = ts; var p = Math.min(1, (ts - t0)/dur), v = Math.round(target * (1 - Math.pow(1 - p, 3))); el.textContent = v + suf; if (p < 1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function(en){ en.forEach(function(e){ if (e.isIntersecting) { runCount(e.target); io.unobserve(e.target); } }); }, {threshold:.6});
+    counters.forEach(function(c){ io.observe(c); });
+  }
+
+  window.addEventListener('beforeprint', function(){
+    if (rule) rule.classList.add('in');
+    qs.forEach(function(b){ b.setAttribute('aria-expanded','true'); });
+    counters.forEach(function(c){ c.textContent = c.getAttribute('data-count') + (c.getAttribute('data-suffix') || ''); });
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  function wrap(root){
+    if(!root) return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),nodes=[],t;
+    while((t=w.nextNode())){ if(/\bGlean\b/.test(t.nodeValue) && !(t.parentNode.closest && t.parentNode.closest('.glean-word'))) nodes.push(t); }
+    nodes.forEach(function(node){
+      var f=document.createDocumentFragment(); node.nodeValue.split(/(\bGlean\b)/).forEach(function(seg){
+        if(seg==='Glean'){ var sp=document.createElement('span'); sp.className='glean-word'; sp.textContent='Glean'; f.appendChild(sp); }
+        else if(seg) f.appendChild(document.createTextNode(seg));
+      }); node.parentNode.replaceChild(f,node);
+    });
+  }
+  var targets=['job-out','qs-all','b-status','ra-note'].map(function(id){return document.getElementById(id);}).filter(Boolean);
+  targets.forEach(function(el){
+    wrap(el);
+    new MutationObserver(function(){ wrap(el); }).observe(el,{childList:true,subtree:true,characterData:true});
+  });
+})();
+</script>
+<script>
+/* Per-AE contact card: add ?ae=First%20Last&email=first.last@glean.com&title=Strategic%20Account%20Executive to the link */
+(function(){
+  var p=new URLSearchParams(window.location.search);
+  function clean(v,max){ return (v||'').replace(/[<>]/g,'').trim().slice(0,max); }
+  var name=clean(p.get('ae'),60), title=clean(p.get('title'),80), email=clean(p.get('email'),100).toLowerCase();
+  var nm=document.getElementById('ae-name'), tt=document.getElementById('ae-title'), ew=document.getElementById('ae-email-wrap'), ea=document.getElementById('ae-email');
+  if(name && nm){ nm.textContent=name; if(tt){ tt.textContent=(title||'Strategic Account Executive')+', '; var g=document.createElement('span'); g.className='glean-word'; g.textContent='Glean'; tt.appendChild(g); } }
+  if(/^[a-z0-9._%+-]+@glean\.com$/.test(email) && ea && ew){ ea.href='mailto:'+email; ea.textContent=email; ew.hidden=false; }
+})();
+</script>
+</body>
+</html>
