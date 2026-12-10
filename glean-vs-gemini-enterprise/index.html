@@ -913,9 +913,9 @@ html[data-theme='dark']{--glean-blue:#8C94F7;--glean-blue-on-ink:#343CED}
     </div>
     <div class="flow reveal" data-glean-id="together-flow">
       <div class="step"><div class="n">1</div><div class="line"></div><h4>Turn on <span class="glean-word">Glean</span>'s A2A server</h4><p>A <span class="glean-word">Glean</span> admin turns it on and copies the agent card URL for your deployment from the A2A Server admin page.</p></div>
-      <div class="step"><div class="n">2</div><div class="line"></div><h4>Register <span class="glean-word">Glean</span> in Gemini</h4><p>A Gemini Enterprise admin registers <span class="glean-word">Glean</span> Assistant from its agent card, using <span class="glean-word">Glean</span>'s OAuth server.</p></div>
-      <div class="step"><div class="n">3</div><div class="line"></div><h4>Choose who can use it</h4><p>In <span class="glean-word">Glean</span>'s A2A settings, pick which <span class="glean-word">Glean</span> agents Gemini can call and which user groups can use them.</p></div>
-      <div class="step"><div class="n">4</div><div class="line"></div><h4>Ask across systems</h4><p>Gemini users ask <span class="glean-word">Glean</span> from Gemini. Each request runs as that user, and conversations are saved to their <span class="glean-word">Glean</span> Chat history.</p></div>
+      <div class="step"><div class="n">2</div><div class="line"></div><h4>Register <span class="glean-word">Glean</span> in Gemini</h4><p>A Gemini Enterprise admin registers <span class="glean-word">Glean</span> Assistant as a remote agent using the agent card URL.</p></div>
+      <div class="step"><div class="n">3</div><div class="line"></div><h4>Each user signs in</h4><p>Users need access to <span class="glean-word">Glean</span> Assistant, and each one completes <span class="glean-word">Glean</span>'s OAuth flow, so every request runs with their own <span class="glean-word">Glean</span> permissions.</p></div>
+      <div class="step"><div class="n">4</div><div class="line"></div><h4>Ask across systems</h4><p>Gemini users ask <span class="glean-word">Glean</span> from Gemini, and <span class="glean-word">Glean</span> Assistant answers using only content that user is permitted to access.</p></div>
     </div>
     <div class="together-note reveal">
       <div class="ov" data-glean-id="together-ms"><div class="k">Gemini keeps</div><h4>Workspace and Google Cloud work</h4><p>The Gemini agent in Gmail, Docs, Chat and Slides, plus BigQuery and Agent Platform for teams building custom agents.</p></div>

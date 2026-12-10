@@ -1,1 +1,1 @@
-glean-vs-gemini-enterprise v1 2026-12-09 initial
+glean-vs-gemini-enterprise v2 2026-12-09 A2A steps aligned to docs
